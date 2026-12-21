@@ -22,6 +22,13 @@
       "when": 1797859056081,
       "tag": "0002_stage3_member_system",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1797860576562,
+      "tag": "0003_stage4_rack_and_expense",
+      "breakpoints": true
     }
   ]
 }

@@ -86,6 +86,7 @@ import { ElMessage, ElMessageBox } from 'element-plus';
 import { useAuthStore } from '@renderer/stores/auth';
 import { printerApi } from '@renderer/api';
 import { useHotkeys } from '@renderer/composables/useHotkeys';
+import { classifyScanCode, useScanner } from '@renderer/composables/useScanner';
 import LockScreen from '@renderer/components/LockScreen.vue';
 import type { PrintJobVO } from '@shared/printer';
 
@@ -191,6 +192,17 @@ useHotkeys({
     if (route.path !== '/home') {
       void router.push('/home');
     }
+  }
+});
+
+// 全局扫码枪路由分发：订单号 -> 取衣页；衣物号 -> 衣物管理/批量扫码页
+useScanner((code) => {
+  if (authStore.locked || !authStore.isLoggedIn) return;
+  const kind = classifyScanCode(code);
+  if (kind === 'order') {
+    void router.push({ path: '/pickup', query: { code, ts: String(Date.now()) } });
+  } else if (kind === 'item') {
+    void router.push({ path: '/items', query: { scanCode: code, ts: String(Date.now()) } });
   }
 });
 

@@ -36,6 +36,14 @@ import type {
   SellCardDTO,
   UpdateMemberDTO
 } from '@shared/member';
+import type {
+  ExecutePickupDTO,
+  GenerateRacksDTO,
+  ItemListQuery,
+  RegisterExceptionDTO,
+  RewashItemDTO,
+  TransitionItemsDTO
+} from '@shared/ops';
 
 export const authApi = {
   bootstrapStatus: (opts?: CallOptions) => unwrapResult(window.api.auth.bootstrapStatus(), opts),
@@ -196,4 +204,36 @@ export const memberApi = {
     unwrapResult(window.api.member.confirmImport(toPlainPayload(rows)), opts),
   exportExcel: (query: MemberQuery, opts?: CallOptions) =>
     unwrapResult(window.api.member.exportExcel(toPlainPayload(query)), opts)
+};
+
+export const rackApi = {
+  list: (opts?: CallOptions) => unwrapResult(window.api.rack.list(), opts),
+  generate: (dto: GenerateRacksDTO, opts?: CallOptions) =>
+    unwrapResult(window.api.rack.generate(toPlainPayload(dto)), opts)
+};
+
+export const itemApi = {
+  list: (query: ItemListQuery, opts?: CallOptions) =>
+    unwrapResult(window.api.item.list(toPlainPayload(query)), opts),
+  detail: (params: { id?: number; itemNo?: string }, opts?: CallOptions) =>
+    unwrapResult(window.api.item.detail(toPlainPayload(params)), opts),
+  transition: (dto: TransitionItemsDTO, opts?: CallOptions) =>
+    unwrapResult(window.api.item.transition(toPlainPayload(dto)), opts),
+  assignRack: (itemId: number, rackNo: string, opts?: CallOptions) =>
+    unwrapResult(window.api.item.assignRack(itemId, rackNo), opts),
+  rewash: (dto: RewashItemDTO, opts?: CallOptions) =>
+    unwrapResult(window.api.item.rewash(toPlainPayload(dto)), opts),
+  registerException: (dto: RegisterExceptionDTO, opts?: CallOptions) =>
+    unwrapResult(window.api.item.registerException(toPlainPayload(dto)), opts)
+};
+
+export const pickupApi = {
+  search: (keyword: string, opts?: CallOptions) =>
+    unwrapResult(window.api.pickup.search(keyword), opts),
+  execute: (dto: ExecutePickupDTO, opts?: CallOptions) =>
+    unwrapResult(window.api.pickup.execute(toPlainPayload(dto)), opts)
+};
+
+export const homeApi = {
+  reminders: (opts?: CallOptions) => unwrapResult(window.api.home.reminders(), opts)
 };

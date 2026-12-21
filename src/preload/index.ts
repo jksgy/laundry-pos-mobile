@@ -69,6 +69,21 @@ import type {
   SellCardDTO,
   UpdateMemberDTO
 } from '@shared/member';
+import type {
+  ExecutePickupDTO,
+  ExecutePickupResultVO,
+  GenerateRacksDTO,
+  HomeRemindersVO,
+  ItemDetailVO,
+  ItemListQuery,
+  ItemListVO,
+  PickupSearchResultVO,
+  RackVO,
+  RegisterExceptionDTO,
+  RewashItemDTO,
+  TransitionItemsDTO,
+  TransitionResultItem
+} from '@shared/ops';
 
 function invoke<T>(channel: string, payload?: unknown): Promise<Result<T>> {
   return ipcRenderer.invoke(channel, payload) as Promise<Result<T>>;
@@ -237,6 +252,34 @@ export const api = {
       invoke(IPC_CHANNELS.MEMBER_CONFIRM_IMPORT, { rows }),
     exportExcel: (query: MemberQuery): Promise<Result<{ filePath: string } | null>> =>
       invoke(IPC_CHANNELS.MEMBER_EXPORT_EXCEL, query)
+  },
+  rack: {
+    list: (): Promise<Result<RackVO[]>> => invoke(IPC_CHANNELS.RACK_LIST),
+    generate: (dto: GenerateRacksDTO): Promise<Result<{ created: number; total: number }>> =>
+      invoke(IPC_CHANNELS.RACK_GENERATE, dto)
+  },
+  item: {
+    list: (query: ItemListQuery): Promise<Result<PageResult<ItemListVO>>> =>
+      invoke(IPC_CHANNELS.ITEM_LIST, query),
+    detail: (params: { id?: number; itemNo?: string }): Promise<Result<ItemDetailVO>> =>
+      invoke(IPC_CHANNELS.ITEM_DETAIL, params),
+    transition: (dto: TransitionItemsDTO): Promise<Result<TransitionResultItem[]>> =>
+      invoke(IPC_CHANNELS.ITEM_TRANSITION, dto),
+    assignRack: (itemId: number, rackNo: string): Promise<Result<ItemDetailVO>> =>
+      invoke(IPC_CHANNELS.ITEM_ASSIGN_RACK, { itemId, rackNo }),
+    rewash: (dto: RewashItemDTO): Promise<Result<ItemDetailVO>> =>
+      invoke(IPC_CHANNELS.ITEM_REWASH, dto),
+    registerException: (dto: RegisterExceptionDTO): Promise<Result<ItemDetailVO>> =>
+      invoke(IPC_CHANNELS.ITEM_EXCEPTION, dto)
+  },
+  pickup: {
+    search: (keyword: string): Promise<Result<PickupSearchResultVO>> =>
+      invoke(IPC_CHANNELS.PICKUP_SEARCH, { keyword }),
+    execute: (dto: ExecutePickupDTO): Promise<Result<ExecutePickupResultVO>> =>
+      invoke(IPC_CHANNELS.PICKUP_EXECUTE, dto)
+  },
+  home: {
+    reminders: (): Promise<Result<HomeRemindersVO>> => invoke(IPC_CHANNELS.HOME_REMINDERS)
   }
 };
 

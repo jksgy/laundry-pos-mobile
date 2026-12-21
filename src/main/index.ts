@@ -18,8 +18,10 @@ import { registerCatalogHandlers } from './ipc/handlers/catalog.handler';
 import { registerOrderHandlers } from './ipc/handlers/order.handler';
 import { registerPrinterHandlers } from './ipc/handlers/printer.handler';
 import { registerMemberHandlers } from './ipc/handlers/member.handler';
+import { registerOpsHandlers } from './ipc/handlers/ops.handler';
 import { seedDefaultCatalogIfNeeded } from './db/seed/defaultCatalog';
 import { seedDefaultMemberRulesIfNeeded } from './services/member.service';
+import { seedDefaultRacksIfNeeded } from './services/rack.service';
 import { authService } from './services/auth.service';
 import { backupService } from './services/backup.service';
 
@@ -172,6 +174,10 @@ async function bootstrapDatabase(): Promise<void> {
     if (memberSeedRes.seeded) {
       logger.info('默认会员等级与充值规则初始化完成', memberSeedRes);
     }
+    const rackSeedRes = seedDefaultRacksIfNeeded();
+    if (rackSeedRes.seeded) {
+      logger.info('默认格架初始化完成', rackSeedRes);
+    }
   } catch (err) {
     logger.error('数据库迁移失败', err);
     dialog.showErrorBox(
@@ -237,6 +243,7 @@ if (!gotTheLock) {
     registerOrderHandlers();
     registerPrinterHandlers();
     registerMemberHandlers();
+    registerOpsHandlers();
 
     mainWindow = createMainWindow();
 

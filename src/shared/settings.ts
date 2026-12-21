@@ -1,6 +1,7 @@
 export type RoundOffRule = 'none' | 'fen' | 'jiao' | 'yuan';
 export type BalanceDeductOrder = 'principal_first' | 'gift_first' | 'proportional';
 export type CardRefundRule = 'principal_only' | 'all';
+export type StorageFeeMode = 'daily' | 'monthly';
 
 export interface AppSettings {
   shopName: string;
@@ -17,6 +18,12 @@ export interface AppSettings {
   pointsEnabled: boolean;
   pointsPerYuan: number;
   pointsPerYuanRedeem: number;
+  storageFeeEnabled: boolean;
+  storageFreeDays: number;
+  storageFeeMode: StorageFeeMode;
+  storageFeeUnitFen: number;
+  storageFeeCapFen: number;
+  rewashAllowedDays: number;
 }
 
 export interface SettingMeta<K extends keyof AppSettings = keyof AppSettings> {
@@ -110,6 +117,42 @@ export const SETTING_DEFINITIONS: { [K in keyof AppSettings]: SettingMeta<K> } =
     defaultValue: 100,
     label: '多少积分可抵扣 1 元',
     description: '结账时积分抵现的兑换比例，例如 100 表示 100 积分抵 1 元'
+  },
+  storageFeeEnabled: {
+    key: 'storageFeeEnabled',
+    defaultValue: true,
+    label: '启用超期保管费',
+    description: '洗完超期未取衣物在取衣时自动计算保管费'
+  },
+  storageFreeDays: {
+    key: 'storageFreeDays',
+    defaultValue: 30,
+    label: '免费保管天数',
+    description: '洗完后超过此天数未取开始计收保管费'
+  },
+  storageFeeMode: {
+    key: 'storageFeeMode',
+    defaultValue: 'daily',
+    label: '保管费计费方式',
+    description: '按天（daily）或按月（monthly，每 30 天算 1 月）计费'
+  },
+  storageFeeUnitFen: {
+    key: 'storageFeeUnitFen',
+    defaultValue: 100,
+    label: '保管费单价（分）',
+    description: '每件衣物每天或每月收取的保管费，单位分（100 = 1元）'
+  },
+  storageFeeCapFen: {
+    key: 'storageFeeCapFen',
+    defaultValue: 5000,
+    label: '单件保管费封顶（分）',
+    description: '单件衣物保管费上限，设为 0 表示不封顶'
+  },
+  rewashAllowedDays: {
+    key: 'rewashAllowedDays',
+    defaultValue: 7,
+    label: '取走后允许返洗天数',
+    description: '顾客取衣后多少天内支持免费返洗登记'
   }
 };
 
@@ -128,6 +171,12 @@ export function getDefaultSettings(): AppSettings {
     defaultPickupDays: SETTING_DEFINITIONS.defaultPickupDays.defaultValue,
     pointsEnabled: SETTING_DEFINITIONS.pointsEnabled.defaultValue,
     pointsPerYuan: SETTING_DEFINITIONS.pointsPerYuan.defaultValue,
-    pointsPerYuanRedeem: SETTING_DEFINITIONS.pointsPerYuanRedeem.defaultValue
+    pointsPerYuanRedeem: SETTING_DEFINITIONS.pointsPerYuanRedeem.defaultValue,
+    storageFeeEnabled: SETTING_DEFINITIONS.storageFeeEnabled.defaultValue,
+    storageFreeDays: SETTING_DEFINITIONS.storageFreeDays.defaultValue,
+    storageFeeMode: SETTING_DEFINITIONS.storageFeeMode.defaultValue,
+    storageFeeUnitFen: SETTING_DEFINITIONS.storageFeeUnitFen.defaultValue,
+    storageFeeCapFen: SETTING_DEFINITIONS.storageFeeCapFen.defaultValue,
+    rewashAllowedDays: SETTING_DEFINITIONS.rewashAllowedDays.defaultValue
   };
 }

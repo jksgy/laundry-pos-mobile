@@ -304,7 +304,20 @@ export const IPC_CHANNELS = {
   MEMBER_EXPORT_IMPORT_TEMPLATE: 'member:exportImportTemplate',
   MEMBER_PREVIEW_IMPORT_EXCEL: 'member:previewImportExcel',
   MEMBER_CONFIRM_IMPORT: 'member:confirmImport',
-  MEMBER_EXPORT_EXCEL: 'member:exportExcel'
+  MEMBER_EXPORT_EXCEL: 'member:exportExcel',
+
+  // 阶段 4：格架管理、衣物流转、扫码取衣、返洗异常、首页提醒
+  RACK_LIST: 'rack:list',
+  RACK_GENERATE: 'rack:generate',
+  ITEM_LIST: 'item:list',
+  ITEM_DETAIL: 'item:detail',
+  ITEM_TRANSITION: 'item:transition',
+  ITEM_ASSIGN_RACK: 'item:assignRack',
+  ITEM_REWASH: 'item:rewash',
+  ITEM_EXCEPTION: 'item:exception',
+  PICKUP_SEARCH: 'pickup:search',
+  PICKUP_EXECUTE: 'pickup:execute',
+  HOME_REMINDERS: 'home:reminders'
 } as const;
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS];

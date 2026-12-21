@@ -37,8 +37,76 @@
         <el-switch v-model="form.allowCreditOrder" :disabled="!canEdit" />
       </el-form-item>
 
+      <el-divider content-position="left">超期保管费与返洗规则</el-divider>
+
+      <el-form-item label="启用超期保管费">
+        <el-switch v-model="form.storageFeeEnabled" :disabled="!canEdit" />
+      </el-form-item>
+
+      <template v-if="form.storageFeeEnabled">
+        <el-form-item label="免费保管天数">
+          <el-input-number
+            v-model="form.storageFreeDays"
+            :min="0"
+            :max="365"
+            :disabled="!canEdit"
+          />
+          <span class="hint">洗完超过此天数开始计收保管费</span>
+        </el-form-item>
+        <el-form-item label="计费方式">
+          <el-radio-group v-model="form.storageFeeMode" :disabled="!canEdit">
+            <el-radio value="daily">按天计费</el-radio>
+            <el-radio value="monthly">按月计费（每30天）</el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <el-form-item label="单价（元/件）">
+          <el-input-number
+            v-model="form.storageFeeUnitYuan"
+            :min="0"
+            :precision="2"
+            :disabled="!canEdit"
+          />
+        </el-form-item>
+        <el-form-item label="单件封顶（元）">
+          <el-input-number
+            v-model="form.storageFeeCapYuan"
+            :min="0"
+            :precision="2"
+            :disabled="!canEdit"
+          />
+          <span class="hint">设为 0 表示不封顶</span>
+        </el-form-item>
+      </template>
+
+      <el-form-item label="取走后允许返洗天数">
+        <el-input-number
+          v-model="form.rewashAllowedDays"
+          :min="1"
+          :max="60"
+          :disabled="!canEdit"
+        />
+      </el-form-item>
+
       <el-form-item v-if="canEdit">
         <el-button type="primary" :loading="saving" @click="handleSave">保存业务规则</el-button>
+      </el-form-item>
+
+      <el-divider content-position="left">格架批量生成</el-divider>
+      <el-form-item label="排号（逗号分隔）">
+        <el-input v-model="rackRowsInput" placeholder="如 A,B,C,D" style="width: 240px" :disabled="!canEdit" />
+      </el-form-item>
+      <el-form-item label="每排格架数量">
+        <el-input-number v-model="rackCountPerRow" :min="1" :max="200" :disabled="!canEdit" />
+        <el-button
+          v-if="canEdit"
+          type="success"
+          plain
+          class="ml-12"
+          :loading="generatingRacks"
+          @click="handleGenerateRacks"
+        >
+          一键生成格架
+        </el-button>
       </el-form-item>
     </el-form>
   </el-card>
@@ -47,25 +115,41 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
 import { ElMessage } from 'element-plus';
-import { settingApi } from '@renderer/api';
+import { rackApi, settingApi } from '@renderer/api';
 import { useAuthStore } from '@renderer/stores/auth';
+import { yuanToFen } from '@shared/money';
 import { PERMISSIONS } from '@shared/permissions';
-import type { RoundOffRule } from '@shared/settings';
+import type { RoundOffRule, StorageFeeMode } from '@shared/settings';
 
 const authStore = useAuthStore();
 const canEdit = computed(() => authStore.can(PERMISSIONS.SETTING_MANAGE));
 const saving = ref(false);
+const generatingRacks = ref(false);
+const rackRowsInput = ref('A,B,C');
+const rackCountPerRow = ref(20);
 
 const form = reactive<{
   autoLockMinutes: number;
   defaultPickupDays: number;
   roundOffRule: RoundOffRule;
   allowCreditOrder: boolean;
+  storageFeeEnabled: boolean;
+  storageFreeDays: number;
+  storageFeeMode: StorageFeeMode;
+  storageFeeUnitYuan: number;
+  storageFeeCapYuan: number;
+  rewashAllowedDays: number;
 }>({
   autoLockMinutes: 15,
   defaultPickupDays: 3,
   roundOffRule: 'none',
-  allowCreditOrder: true
+  allowCreditOrder: true,
+  storageFeeEnabled: true,
+  storageFreeDays: 30,
+  storageFeeMode: 'daily',
+  storageFeeUnitYuan: 1,
+  storageFeeCapYuan: 50,
+  rewashAllowedDays: 7
 });
 
 onMounted(async () => {
@@ -74,6 +158,12 @@ onMounted(async () => {
   form.defaultPickupDays = authStore.settings.defaultPickupDays;
   form.roundOffRule = authStore.settings.roundOffRule;
   form.allowCreditOrder = authStore.settings.allowCreditOrder;
+  form.storageFeeEnabled = authStore.settings.storageFeeEnabled;
+  form.storageFreeDays = authStore.settings.storageFreeDays;
+  form.storageFeeMode = authStore.settings.storageFeeMode;
+  form.storageFeeUnitYuan = Number((authStore.settings.storageFeeUnitFen / 100).toFixed(2));
+  form.storageFeeCapYuan = Number((authStore.settings.storageFeeCapFen / 100).toFixed(2));
+  form.rewashAllowedDays = authStore.settings.rewashAllowedDays;
 });
 
 async function handleSave(): Promise<void> {
@@ -84,13 +174,35 @@ async function handleSave(): Promise<void> {
         autoLockMinutes: form.autoLockMinutes,
         defaultPickupDays: form.defaultPickupDays,
         roundOffRule: form.roundOffRule,
-        allowCreditOrder: form.allowCreditOrder
+        allowCreditOrder: form.allowCreditOrder,
+        storageFeeEnabled: form.storageFeeEnabled,
+        storageFreeDays: form.storageFreeDays,
+        storageFeeMode: form.storageFeeMode,
+        storageFeeUnitFen: yuanToFen(form.storageFeeUnitYuan),
+        storageFeeCapFen: yuanToFen(form.storageFeeCapYuan),
+        rewashAllowedDays: form.rewashAllowedDays
       }
     });
     await authStore.refreshSettings();
     ElMessage.success('业务规则已保存');
   } finally {
     saving.value = false;
+  }
+}
+
+async function handleGenerateRacks(): Promise<void> {
+  const rows = rackRowsInput.value
+    .split(/[,，\s]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  generatingRacks.value = true;
+  try {
+    const res = await rackApi.generate({ rows, countPerRow: rackCountPerRow.value });
+    if (res) {
+      ElMessage.success(`格架生成完成：新增 ${res.created} 格，当前共 ${res.total} 格`);
+    }
+  } finally {
+    generatingRacks.value = false;
   }
 }
 </script>
@@ -110,5 +222,8 @@ async function handleSave(): Promise<void> {
   margin-left: 12px;
   color: #64748b;
   font-size: 14px;
+}
+.ml-12 {
+  margin-left: 12px;
 }
 </style>

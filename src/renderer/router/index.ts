@@ -5,6 +5,8 @@ import LoginView from '@renderer/views/login/LoginView.vue';
 import MainLayout from '@renderer/layouts/MainLayout.vue';
 import HomeView from '@renderer/views/home/HomeView.vue';
 import ReceiveView from '@renderer/views/receive/ReceiveView.vue';
+import PickupView from '@renderer/views/pickup/PickupView.vue';
+import ItemsView from '@renderer/views/items/ItemsView.vue';
 import OrdersView from '@renderer/views/orders/OrdersView.vue';
 import MembersView from '@renderer/views/members/MembersView.vue';
 import SettingsView from '@renderer/views/settings/SettingsView.vue';
@@ -20,26 +22,8 @@ const routes: RouteRecordRaw[] = [
     children: [
       { path: 'home', name: 'home', component: HomeView },
       { path: 'receive', name: 'receive', component: ReceiveView },
-      {
-        path: 'pickup',
-        name: 'pickup',
-        component: StagePlaceholder,
-        props: {
-          title: '扫码取衣',
-          stage: '阶段 4 实现',
-          description: '支持扫小票/标签、部分取衣、附件核对、超期保管费与欠款结清。'
-        }
-      },
-      {
-        path: 'items',
-        name: 'items',
-        component: StagePlaceholder,
-        props: {
-          title: '衣物与格架管理',
-          stage: '阶段 4 实现',
-          description: '支持批量扫码改状态、智能格架分配与衣物全生命周期时间线。'
-        }
-      },
+      { path: 'pickup', name: 'pickup', component: PickupView },
+      { path: 'items', name: 'items', component: ItemsView },
       { path: 'orders', name: 'orders', component: OrdersView },
       { path: 'members', name: 'members', component: MembersView },
       {
