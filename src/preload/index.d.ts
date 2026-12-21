@@ -1,9 +1,9 @@
-export interface ElectronApi {
-  ping: () => string;
-}
+import type { ElectronApi } from './index';
 
 declare global {
   interface Window {
     api: ElectronApi;
   }
 }
+
+export {};
