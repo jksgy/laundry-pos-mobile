@@ -1,0 +1,61 @@
+:root {
+  --color-primary: #0891b2;
+  --color-primary-hover: #0e7490;
+  --color-primary-soft: #ecfeff;
+  --color-accent: #10b981;
+  --color-bg: #f1f5f9;
+  --color-surface: #ffffff;
+  --color-border: #e2e8f0;
+  --color-text: #0f172a;
+  --color-text-secondary: #475569;
+
+  /* 统一业务状态色 */
+  --status-received: #0284c7;
+  --status-washing: #d97706;
+  --status-done: #16a34a;
+  --status-picked: #64748b;
+  --status-rewash: #9333ea;
+  --status-exception: #dc2626;
+  --status-voided: #94a3b8;
+
+  /* Element Plus 主题覆盖 */
+  --el-color-primary: #0891b2;
+  --el-font-size-base: 16px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  font-size: 16px;
+  font-family: 'Microsoft YaHei', 'PingFang SC', -apple-system, BlinkMacSystemFont, sans-serif;
+  color: var(--color-text);
+  background-color: var(--color-bg);
+  overflow-x: hidden;
+}
+
+/* 保证门店收银触摸与大按钮体验：按钮最小高度 44px */
+.el-button {
+  min-height: 44px;
+  font-size: 16px;
+}
+
+.el-button--small {
+  min-height: 36px;
+  font-size: 14px;
+}
+
+.el-input__wrapper {
+  min-height: 44px;
+}
+
+.el-table {
+  font-size: 15px;
+}

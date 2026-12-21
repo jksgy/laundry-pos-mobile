@@ -1,0 +1,306 @@
+<template>
+  <div class="app-layout" @mousemove="resetIdleTimer" @keydown="resetIdleTimer" @click="resetIdleTimer">
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo">洗</div>
+        <div class="brand-name">{{ authStore.settings.shopName || '洁净收银' }}</div>
+      </div>
+
+      <nav class="nav-list">
+        <router-link
+          v-for="item in navItems"
+          :key="item.path"
+          :to="item.path"
+          class="nav-item"
+          :class="{ active: route.path === item.path }"
+        >
+          <span class="nav-label">{{ item.label }}</span>
+          <span v-if="item.shortcut" class="nav-shortcut">{{ item.shortcut }}</span>
+        </router-link>
+      </nav>
+    </aside>
+
+    <div class="main-column">
+      <header class="topbar">
+        <div class="topbar-left">
+          <span class="page-title">{{ currentTitle }}</span>
+          <span class="clock">{{ clockText }}</span>
+        </div>
+
+        <div class="topbar-right">
+          <div class="staff-pill">
+            <span class="staff-role-tag">
+              {{ authStore.currentStaff?.role === 'manager' ? '店长' : '店员' }}
+            </span>
+            <span class="staff-name">{{ authStore.currentStaff?.name }}</span>
+          </div>
+
+          <el-button type="warning" plain @click="handleShiftClick">交班 (F8)</el-button>
+          <el-button @click="handleLock">锁屏</el-button>
+          <el-button type="danger" plain @click="handleLogout">退出</el-button>
+        </div>
+      </header>
+
+      <main class="content-area">
+        <router-view />
+      </main>
+    </div>
+
+    <LockScreen />
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import dayjs from 'dayjs';
+import { ElMessage, ElMessageBox } from 'element-plus';
+import { useAuthStore } from '@renderer/stores/auth';
+import { useHotkeys } from '@renderer/composables/useHotkeys';
+import LockScreen from '@renderer/components/LockScreen.vue';
+
+const route = useRoute();
+const router = useRouter();
+const authStore = useAuthStore();
+
+const navItems = [
+  { path: '/home', label: '首页', shortcut: '' },
+  { path: '/receive', label: '收衣', shortcut: 'F1' },
+  { path: '/pickup', label: '取衣', shortcut: 'F2' },
+  { path: '/items', label: '衣物', shortcut: '' },
+  { path: '/orders', label: '订单', shortcut: '' },
+  { path: '/members', label: '会员', shortcut: 'F3' },
+  { path: '/reports', label: '报表', shortcut: '' },
+  { path: '/settings', label: '设置', shortcut: '' }
+];
+
+const currentTitle = computed(() => {
+  const matched = navItems.find((n) => n.path === route.path);
+  return matched?.label ?? '洗衣店收银系统';
+});
+
+const clockText = ref(dayjs().format('YYYY-MM-DD HH:mm:ss'));
+let clockTimer: ReturnType<typeof setInterval> | null = null;
+let idleTimer: ReturnType<typeof setTimeout> | null = null;
+
+function resetIdleTimer(): void {
+  if (idleTimer) {
+    clearTimeout(idleTimer);
+    idleTimer = null;
+  }
+  const minutes = authStore.settings.autoLockMinutes;
+  if (!minutes || minutes <= 0 || authStore.locked || !authStore.isLoggedIn) {
+    return;
+  }
+  idleTimer = setTimeout(() => {
+    void authStore.lock();
+  }, minutes * 60 * 1000);
+}
+
+watch(
+  () => [authStore.settings.autoLockMinutes, authStore.locked, authStore.isLoggedIn],
+  () => resetIdleTimer(),
+  { immediate: true }
+);
+
+function handleShiftClick(): void {
+  ElMessage.info('交班对账功能将在阶段 5 实现');
+}
+
+async function handleLock(): Promise<void> {
+  await authStore.lock();
+}
+
+async function handleLogout(): Promise<void> {
+  const confirmed = await ElMessageBox.confirm('确认退出当前员工账号？', '退出登录', {
+    confirmButtonText: '确认退出',
+    cancelButtonText: '取消',
+    type: 'warning'
+  }).catch(() => false);
+  if (!confirmed) return;
+
+  await authStore.logout();
+  await router.replace('/login');
+}
+
+useHotkeys({
+  F1: () => void router.push('/receive'),
+  F2: () => void router.push('/pickup'),
+  F3: () => void router.push('/members'),
+  F8: () => handleShiftClick(),
+  Escape: () => {
+    if (route.path !== '/home') {
+      void router.push('/home');
+    }
+  }
+});
+
+onMounted(() => {
+  clockTimer = setInterval(() => {
+    clockText.value = dayjs().format('YYYY-MM-DD HH:mm:ss');
+  }, 1000);
+  resetIdleTimer();
+});
+
+onUnmounted(() => {
+  if (clockTimer) clearInterval(clockTimer);
+  if (idleTimer) clearTimeout(idleTimer);
+});
+</script>
+
+<style scoped>
+.app-layout {
+  display: flex;
+  width: 100%;
+  height: 100vh;
+  overflow: hidden;
+}
+
+.sidebar {
+  width: 210px;
+  flex-shrink: 0;
+  background: #0f172a;
+  color: #e2e8f0;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 12px;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 10px 20px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.brand-logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: var(--color-primary);
+  color: #ffffff;
+  font-size: 20px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.brand-name {
+  font-size: 17px;
+  font-weight: 700;
+  color: #ffffff;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 16px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 48px;
+  padding: 0 16px;
+  border-radius: 10px;
+  color: #cbd5e1;
+  text-decoration: none;
+  font-size: 17px;
+  font-weight: 500;
+  transition: background 0.15s ease;
+}
+
+.nav-item:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+
+.nav-item.active {
+  background: var(--color-primary);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.nav-shortcut {
+  font-size: 12px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.main-column {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.topbar {
+  height: 68px;
+  flex-shrink: 0;
+  background: #ffffff;
+  border-bottom: 1px solid var(--color-border);
+  padding: 0 24px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.topbar-left {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.page-title {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+.clock {
+  font-size: 15px;
+  color: var(--color-text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.staff-pill {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: var(--color-primary-soft);
+  color: var(--color-primary-hover);
+}
+
+.staff-role-tag {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.staff-name {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.content-area {
+  flex: 1;
+  overflow-y: auto;
+  padding: 20px 24px;
+}
+</style>
