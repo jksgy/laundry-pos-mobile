@@ -1,5 +1,6 @@
 import ExcelJS from 'exceljs';
 import { and, asc, eq } from 'drizzle-orm';
+import { readXlsxFirstSheetRows } from '@main/utils/xlsxReader';
 import { getDb, transaction } from '@main/db';
 import {
   addonService,
@@ -526,11 +527,17 @@ export const catalogService = {
    * 预览 Excel 价格表导入差异
    */
   async previewPricesExcel(filePath: string): Promise<PriceImportPreviewVO> {
-    const workbook = new ExcelJS.Workbook();
-    await workbook.xlsx.readFile(filePath);
-    const sheet = workbook.worksheets[0];
-    if (!sheet) {
-      throw new AppError(ERROR_CODES.SYS_002, 'Excel 文件中未找到工作表');
+    let sheetRows: Array<{ rowNumber: number; values: string[] }>;
+    try {
+      sheetRows = readXlsxFirstSheetRows(filePath);
+    } catch (err) {
+      throw new AppError(
+        ERROR_CODES.SYS_002,
+        `读取 Excel 文件失败，请确认文件未损坏且为标准 .xlsx 格式：${(err as Error).message}`
+      );
+    }
+    if (sheetRows.length === 0) {
+      throw new AppError(ERROR_CODES.SYS_002, 'Excel 工作表为空');
     }
 
     const full = this.getFull(true);
@@ -541,25 +548,25 @@ export const catalogService = {
     const rows: PriceImportRow[] = [];
     const errors: PriceImportErrorRow[] = [];
 
-    sheet.eachRow((row, rowNumber) => {
-      if (rowNumber === 1) return; // 表头
-      const groupName = String(row.getCell(1).value ?? '').trim() || '其他';
-      const categoryName = String(row.getCell(2).value ?? '').trim();
-      const serviceName = String(row.getCell(3).value ?? '').trim();
-      const modeRaw = String(row.getCell(4).value ?? '件').trim();
-      const priceRaw = String(row.getCell(5).value ?? '').trim();
-      const memberPriceRaw = String(row.getCell(6).value ?? '').trim();
+    for (const { rowNumber, values } of sheetRows) {
+      if (rowNumber === 1) continue; // 表头
+      const groupName = (values[0] ?? '').trim() || '其他';
+      const categoryName = (values[1] ?? '').trim();
+      const serviceName = (values[2] ?? '').trim();
+      const modeRaw = (values[3] ?? '件').trim() || '件';
+      const priceRaw = (values[4] ?? '').trim();
+      const memberPriceRaw = (values[5] ?? '').trim();
 
-      if (!categoryName && !serviceName && !priceRaw) return; // 空行跳过
+      if (!categoryName && !serviceName && !priceRaw) continue; // 空行跳过
       if (!categoryName || !serviceName) {
         errors.push({ rowNumber, reason: '品类名称或服务类型为空' });
-        return;
+        continue;
       }
 
       const priceMode = CN_MODE_MAP[modeRaw];
       if (!priceMode) {
         errors.push({ rowNumber, reason: `无效计价方式: ${modeRaw}` });
-        return;
+        continue;
       }
 
       let priceFen: number;
@@ -568,7 +575,7 @@ export const catalogService = {
         if (priceFen < 0) throw new Error('neg');
       } catch {
         errors.push({ rowNumber, reason: `标准价格式错误: ${priceRaw}` });
-        return;
+        continue;
       }
 
       let memberPriceFen: number | null = null;
@@ -578,7 +585,7 @@ export const catalogService = {
           if (memberPriceFen < 0) throw new Error('neg');
         } catch {
           errors.push({ rowNumber, reason: `会员价格式错误: ${memberPriceRaw}` });
-          return;
+          continue;
         }
       }
 
@@ -610,7 +617,7 @@ export const catalogService = {
         action,
         oldPriceFen: existingPrice?.price
       });
-    });
+    }
 
     return {
       insertCount: rows.filter((r) => r.action === 'insert').length,
