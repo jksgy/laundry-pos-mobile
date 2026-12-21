@@ -29,3 +29,7 @@ Thumbs.db
 # 测试产物
 test-results/
 playwright-report/
+
+# 自动生成的类型声明
+src/renderer/auto-imports.d.ts
+src/renderer/components.d.ts
