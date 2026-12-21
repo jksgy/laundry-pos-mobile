@@ -1,0 +1,31 @@
+# 依赖与构建产物
+node_modules/
+dist/
+out/
+release/
+coverage/
+
+# 数据库与本地运行文件
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+
+# 日志与环境配置
+*.log
+.env
+.env.*
+!.env.example
+
+# 编辑器与系统文件
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+!.vscode/settings.json
+.idea/
+
+# 测试产物
+test-results/
+playwright-report/
