@@ -15,7 +15,7 @@ import {
 } from 'fs';
 import { tmpdir } from 'os';
 import { basename, extname, join } from 'path';
-import { closeDatabase, getDb, getSqlite, openDatabase } from '@main/db';
+import { closeDatabase, getDb, getSqlite, openDatabase, resolveNativeBindingPath } from '@main/db';
 import { checkDatabaseIntegrity } from '@main/db/migrate';
 import { backupRecord } from '@main/db/schema';
 import { getAppPaths, type AppPaths } from '@main/paths';
@@ -63,7 +63,12 @@ export function validateSystemDatabaseFile(dbFilePath: string): void {
 
   let testDb: Database.Database | null = null;
   try {
-    testDb = new Database(dbFilePath, { readonly: true, fileMustExist: true });
+    const nativeBinding = resolveNativeBindingPath();
+    testDb = new Database(dbFilePath, {
+      readonly: true,
+      fileMustExist: true,
+      ...(nativeBinding ? { nativeBinding } : {})
+    });
     const integrity = checkDatabaseIntegrity(testDb, true);
     if (!integrity.ok) {
       throw new AppError(

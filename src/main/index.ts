@@ -197,7 +197,12 @@ if (!gotTheLock) {
 
     try {
       await bootstrapDatabase();
-    } catch {
+    } catch (err) {
+      logger.error('数据库启动初始化失败:', err);
+      dialog.showErrorBox(
+        '数据库初始化失败',
+        `应用启动时数据库初始化异常：\n\n${(err as Error)?.stack || String(err)}`
+      );
       app.quit();
       return;
     }

@@ -1,4 +1,6 @@
 import Database from 'better-sqlite3';
+import { existsSync } from 'fs';
+import { join } from 'path';
 import { drizzle, type BetterSQLite3Database } from 'drizzle-orm/better-sqlite3';
 import * as schema from './schema';
 
@@ -13,10 +15,28 @@ export interface DatabaseContext {
 let currentCtx: DatabaseContext | null = null;
 
 /**
+ * 解析打包环境（app.asar.unpacked）中的 better-sqlite3 原生二进制路径
+ */
+export function resolveNativeBindingPath(): string | undefined {
+  const resourcesPath = (process as NodeJS.Process & { resourcesPath?: string }).resourcesPath;
+  if (!resourcesPath) return undefined;
+  const candidate = join(
+    resourcesPath,
+    'app.asar.unpacked',
+    'node_modules',
+    'better-sqlite3',
+    'prebuilds',
+    `${process.platform}-${process.arch}.node`
+  );
+  return existsSync(candidate) ? candidate : undefined;
+}
+
+/**
  * 打开 SQLite 数据库并配置 WAL / 外键 / 锁等待超时
  */
 export function openDatabase(dbPath: string): DatabaseContext {
-  const sqlite = new Database(dbPath);
+  const nativeBinding = resolveNativeBindingPath();
+  const sqlite = new Database(dbPath, nativeBinding ? { nativeBinding } : undefined);
   if (dbPath !== ':memory:') {
     sqlite.pragma('journal_mode = WAL');
   }
