@@ -147,7 +147,7 @@ async function handleSubmit(): Promise<void> {
         id: editingId.value,
         name: form.name.trim(),
         role: form.role,
-        permissions: form.role === 'manager' ? [] : form.permissions
+        permissions: form.role === 'manager' ? [] : [...form.permissions]
       });
       ElMessage.success('员工信息已更新');
     } else {
@@ -159,7 +159,7 @@ async function handleSubmit(): Promise<void> {
         name: form.name.trim(),
         pin: form.pin,
         role: form.role,
-        permissions: form.role === 'manager' ? [] : form.permissions
+        permissions: form.role === 'manager' ? [] : [...form.permissions]
       });
       ElMessage.success('已新增员工');
     }
