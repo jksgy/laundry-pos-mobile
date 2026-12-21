@@ -1,9 +1,38 @@
 import { app, BrowserWindow, dialog, Menu } from 'electron';
+import { existsSync, readdirSync, statSync } from 'fs';
 import { join } from 'path';
 import { getAppPaths } from './paths';
 import { initLogger, logger } from './logger';
+import { closeDatabase, openDatabase } from './db';
+import {
+  checkDatabaseIntegrity,
+  resolveMigrationsFolder,
+  runMigrations
+} from './db/migrate';
+import { configureIpcRegistry } from './ipc/registry';
+import { registerAuthAndStaffHandlers } from './ipc/handlers/auth.handler';
+import { registerSettingHandlers } from './ipc/handlers/setting.handler';
+import { registerLogHandlers } from './ipc/handlers/log.handler';
+import { registerBackupHandlers } from './ipc/handlers/backup.handler';
+import { authService } from './services/auth.service';
+import { backupService } from './services/backup.service';
 
 let mainWindow: BrowserWindow | null = null;
+let dbHealthy = true;
+let dbIntegrityMessages: string[] = [];
+let quitBackupDone = false;
+
+function findLatestBackupFile(backupDir: string): string | null {
+  if (!existsSync(backupDir)) return null;
+  const files = readdirSync(backupDir)
+    .filter((f) => f.endsWith('.db'))
+    .map((f) => {
+      const fullPath = join(backupDir, f);
+      return { fullPath, mtimeMs: statSync(fullPath).mtimeMs };
+    })
+    .sort((a, b) => b.mtimeMs - a.mtimeMs);
+  return files[0]?.fullPath ?? null;
+}
 
 function createMainWindow(): BrowserWindow {
   const win = new BrowserWindow({
@@ -22,7 +51,6 @@ function createMainWindow(): BrowserWindow {
     }
   });
 
-  // 禁用默认顶部菜单栏
   Menu.setApplicationMenu(null);
 
   win.on('ready-to-show', () => {
@@ -30,7 +58,6 @@ function createMainWindow(): BrowserWindow {
     win.show();
   });
 
-  // 渲染进程崩溃自动重载
   win.webContents.on('render-process-gone', (_event, details) => {
     logger.error('渲染进程异常退出，准备自动重载', details);
     if (!win.isDestroyed()) {
@@ -73,7 +100,81 @@ function setupGlobalErrorHandlers(): void {
   });
 }
 
-// 单实例锁：重复打开时聚焦已有窗口
+async function bootstrapDatabase(): Promise<void> {
+  const paths = getAppPaths();
+  const { sqlite, db, dbPath } = openDatabase(paths.dbPath);
+
+  // 启动时执行 PRAGMA quick_check 检测数据库完整性
+  const check = checkDatabaseIntegrity(sqlite, false);
+  dbHealthy = check.ok;
+  dbIntegrityMessages = check.messages;
+
+  if (!check.ok) {
+    logger.error('数据库完整性检查失败 (quick_check):', check.messages);
+    const latestBackup = findLatestBackupFile(paths.backupDir);
+    const choice = await dialog.showMessageBox({
+      type: 'error',
+      title: '数据库完整性异常',
+      message: '检测到本地数据库可能已损坏，是否立即从最近的备份恢复？',
+      detail: latestBackup
+        ? `最近备份文件：${latestBackup}\n异常信息：${check.messages.join('\n')}`
+        : `未找到自动备份文件，请选择手动备份恢复。\n异常信息：${check.messages.join('\n')}`,
+      buttons: latestBackup ? ['从最近备份恢复', '手动选择备份文件', '忽略并继续'] : ['手动选择备份文件', '忽略并继续']
+    });
+
+    if (latestBackup && choice.response === 0) {
+      await backupService.restoreFromFile(latestBackup, { reopenAfterRestore: false });
+      app.relaunch();
+      app.exit(0);
+      return;
+    }
+
+    const manualIndex = latestBackup ? 1 : 0;
+    if (choice.response === manualIndex) {
+      const picked = await dialog.showOpenDialog({
+        title: '选择备份文件恢复',
+        properties: ['openFile'],
+        filters: [{ name: '收银系统备份', extensions: ['db', 'zip'] }]
+      });
+      if (!picked.canceled && picked.filePaths[0]) {
+        await backupService.restoreFromFile(picked.filePaths[0], { reopenAfterRestore: false });
+        app.relaunch();
+        app.exit(0);
+        return;
+      }
+    }
+  }
+
+  // 执行数据库迁移（迁移前自动备份）
+  const migrationsFolder = resolveMigrationsFolder(app.isPackaged, process.resourcesPath);
+  try {
+    const res = await runMigrations({
+      sqlite,
+      db,
+      dbPath,
+      migrationsFolder,
+      backupDir: paths.backupDir
+    });
+    if (res.pendingCount > 0) {
+      logger.info('数据库迁移完成', res);
+    }
+  } catch (err) {
+    logger.error('数据库迁移失败', err);
+    dialog.showErrorBox(
+      '数据库升级失败',
+      `升级数据库结构时出错，系统已自动回滚并保留迁移前备份。\n\n详情：${(err as Error).message}`
+    );
+    throw err;
+  }
+
+  // 每日首次启动自动备份
+  if (!backupService.hasTodayStartupBackup()) {
+    void backupService.backupNow('auto_startup').catch((err) => {
+      logger.error('每日首次启动自动备份失败:', err);
+    });
+  }
+}
+
 const gotTheLock = app.requestSingleInstanceLock();
 
 if (!gotTheLock) {
@@ -90,15 +191,58 @@ if (!gotTheLock) {
 
   setupGlobalErrorHandlers();
 
-  app.whenReady().then(() => {
+  app.whenReady().then(async () => {
     getAppPaths();
     initLogger();
+
+    try {
+      await bootstrapDatabase();
+    } catch {
+      app.quit();
+      return;
+    }
+
+    configureIpcRegistry({
+      logger,
+      sessionProvider: {
+        getSession: () => authService.getSession(),
+        consumeAuthToken: (token, permission) => authService.consumeAuthToken(token, permission)
+      }
+    });
+
+    registerAuthAndStaffHandlers(() => ({ dbHealthy, dbIntegrityMessages }));
+    registerSettingHandlers();
+    registerLogHandlers();
+    registerBackupHandlers();
+
     mainWindow = createMainWindow();
 
     app.on('activate', () => {
       if (BrowserWindow.getAllWindows().length === 0) {
         mainWindow = createMainWindow();
       }
+    });
+  });
+
+  // 应用退出前自动备份（最多等待 10 秒，超时强制退出避免卡死）
+  app.on('before-quit', (event) => {
+    if (quitBackupDone) return;
+    event.preventDefault();
+    quitBackupDone = true;
+
+    const timeout = new Promise<void>((resolve) => setTimeout(resolve, 10000));
+    const backupTask = backupService
+      .backupNow('auto_quit')
+      .then(() => {
+        logger.info('应用退出前自动备份完成');
+      })
+      .catch((err) => {
+        logger.error('应用退出前自动备份失败:', err);
+      });
+
+    void Promise.race([backupTask, timeout]).finally(() => {
+      closeDatabase();
+      app.quit();
     });
   });
 
