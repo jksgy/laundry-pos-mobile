@@ -34,11 +34,11 @@ export default defineConfig({
       vue(),
       AutoImport({
         resolvers: [ElementPlusResolver()],
-        dts: 'src/renderer/auto-imports.d.ts'
+        dts: resolve('src/renderer/auto-imports.d.ts')
       }),
       Components({
         resolvers: [ElementPlusResolver()],
-        dts: 'src/renderer/components.d.ts'
+        dts: resolve('src/renderer/components.d.ts')
       })
     ]
   }
