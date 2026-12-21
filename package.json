@@ -19,6 +19,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.node.json && vue-tsc --noEmit -p tsconfig.web.json",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "db:generate": "drizzle-kit generate",
     "dist": "electron-vite build && electron-builder --win"
   },
   "dependencies": {
