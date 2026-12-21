@@ -25,18 +25,18 @@
       </el-table-column>
       <el-table-column prop="createdAt" label="创建时间" width="185" />
       <el-table-column label="操作" min-width="280">
-        <template #default="{ row }">
-          <el-button size="small" @click="openEditDialog(row)">编辑</el-button>
-          <el-button size="small" type="warning" plain @click="openResetPin(row)">
+        <template #default="scope">
+          <el-button size="small" @click="openEditDialog(scope.row as StaffVO)">编辑</el-button>
+          <el-button size="small" type="warning" plain @click="openResetPin(scope.row as StaffVO)">
             重置 PIN
           </el-button>
           <el-button
             size="small"
-            :type="row.status === 'active' ? 'danger' : 'success'"
+            :type="scope.row.status === 'active' ? 'danger' : 'success'"
             plain
-            @click="handleToggleStatus(row)"
+            @click="handleToggleStatus(scope.row as StaffVO)"
           >
-            {{ row.status === 'active' ? '停用' : '启用' }}
+            {{ scope.row.status === 'active' ? '停用' : '启用' }}
           </el-button>
         </template>
       </el-table-column>

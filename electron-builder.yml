@@ -1,0 +1,37 @@
+appId: com.laundry.pos.local
+productName: 洗衣店收银系统
+copyright: Copyright © 2026 Laundry POS Local
+
+directories:
+  output: release
+
+asar: true
+npmRebuild: false
+
+asarUnpack:
+  - "**/node_modules/better-sqlite3/**"
+
+files:
+  - "out/**/*"
+  - "package.json"
+  - "!node_modules/.cache"
+
+extraResources:
+  - from: "drizzle"
+    to: "drizzle"
+
+win:
+  signAndEditExecutable: false
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: "${productName}-阶段1-Setup-${version}.${ext}"
+
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: 洗衣店收银系统
+  deleteAppDataOnUninstall: false

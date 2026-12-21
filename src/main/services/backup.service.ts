@@ -1,12 +1,10 @@
 import Database from 'better-sqlite3';
-import { ZipArchive } from 'archiver';
 import AdmZip from 'adm-zip';
 import dayjs from 'dayjs';
 import { desc, eq } from 'drizzle-orm';
 import {
   copyFileSync,
   cpSync,
-  createWriteStream,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -276,20 +274,15 @@ export const backupService = {
     try {
       await sqlite.backup(tempDbPath);
 
-      await new Promise<void>((resolve, reject) => {
-        const output = createWriteStream(savePath);
-        const archive = new ZipArchive({ zlib: { level: 6 } });
-
-        output.on('close', () => resolve());
-        archive.on('error', (err: Error) => reject(err));
-
-        archive.pipe(output);
-        archive.file(tempDbPath, { name: 'laundry.db' });
-        if (existsSync(paths.photoDir)) {
-          archive.directory(paths.photoDir, 'photos');
+      const zip = new AdmZip();
+      zip.addLocalFile(tempDbPath, '', 'laundry.db');
+      if (existsSync(paths.photoDir)) {
+        const photoEntries = readdirSync(paths.photoDir);
+        if (photoEntries.length > 0) {
+          zip.addLocalFolder(paths.photoDir, 'photos');
         }
-        void archive.finalize();
-      });
+      }
+      zip.writeZip(savePath);
 
       const fileSize = statSync(savePath).size;
       db.insert(backupRecord)
