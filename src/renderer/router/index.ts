@@ -4,6 +4,8 @@ import SetupView from '@renderer/views/setup/SetupView.vue';
 import LoginView from '@renderer/views/login/LoginView.vue';
 import MainLayout from '@renderer/layouts/MainLayout.vue';
 import HomeView from '@renderer/views/home/HomeView.vue';
+import ReceiveView from '@renderer/views/receive/ReceiveView.vue';
+import OrdersView from '@renderer/views/orders/OrdersView.vue';
 import SettingsView from '@renderer/views/settings/SettingsView.vue';
 import StagePlaceholder from '@renderer/components/StagePlaceholder.vue';
 
@@ -16,16 +18,7 @@ const routes: RouteRecordRaw[] = [
     redirect: '/home',
     children: [
       { path: 'home', name: 'home', component: HomeView },
-      {
-        path: 'receive',
-        name: 'receive',
-        component: StagePlaceholder,
-        props: {
-          title: '收衣开单',
-          stage: '阶段 2 实现',
-          description: '支持品类网格、拼音速搜、瑕疵拍照、挂单结算与小票/标签打印。'
-        }
-      },
+      { path: 'receive', name: 'receive', component: ReceiveView },
       {
         path: 'pickup',
         name: 'pickup',
@@ -46,16 +39,7 @@ const routes: RouteRecordRaw[] = [
           description: '支持批量扫码改状态、智能格架分配与衣物全生命周期时间线。'
         }
       },
-      {
-        path: 'orders',
-        name: 'orders',
-        component: StagePlaceholder,
-        props: {
-          title: '订单管理',
-          stage: '阶段 2 / 5 实现',
-          description: '支持多条件查询、详情查看、重打票据、订单修改、作废与原路退款。'
-        }
-      },
+      { path: 'orders', name: 'orders', component: OrdersView },
       {
         path: 'members',
         name: 'members',

@@ -26,7 +26,7 @@ win:
     - target: nsis
       arch:
         - x64
-  artifactName: "${productName}-阶段1-Setup-${version}.${ext}"
+  artifactName: "${productName}-阶段2-Setup-${version}.${ext}"
 
 nsis:
   oneClick: false

@@ -35,6 +35,16 @@
             <span class="staff-name">{{ authStore.currentStaff?.name }}</span>
           </div>
 
+          <el-badge :value="printQueue.length" :hidden="printQueue.length === 0">
+            <el-button
+              v-if="printQueue.length > 0"
+              type="danger"
+              plain
+              @click="openPrintQueueDialog"
+            >
+              待补打
+            </el-button>
+          </el-badge>
           <el-button type="warning" plain @click="handleShiftClick">交班 (F8)</el-button>
           <el-button @click="handleLock">锁屏</el-button>
           <el-button type="danger" plain @click="handleLogout">退出</el-button>
@@ -46,6 +56,24 @@
       </main>
     </div>
 
+    <el-dialog v-model="printQueueVisible" title="待打印任务队列（打印机恢复后可一键补打）" width="640px">
+      <el-table :data="printQueue" border stripe>
+        <el-table-column prop="title" label="任务" width="180" />
+        <el-table-column prop="errorMsg" label="失败原因" />
+        <el-table-column prop="createdAt" label="时间" width="165" />
+        <el-table-column label="操作" width="140">
+          <template #default="scope">
+            <el-button size="small" type="primary" @click="retryPrintJob(scope.row.id)">
+              补打
+            </el-button>
+            <el-button size="small" type="danger" plain @click="clearPrintJob(scope.row.id)">
+              移除
+            </el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-dialog>
+
     <LockScreen />
   </div>
 </template>
@@ -56,8 +84,10 @@ import { useRoute, useRouter } from 'vue-router';
 import dayjs from 'dayjs';
 import { ElMessage, ElMessageBox } from 'element-plus';
 import { useAuthStore } from '@renderer/stores/auth';
+import { printerApi } from '@renderer/api';
 import { useHotkeys } from '@renderer/composables/useHotkeys';
 import LockScreen from '@renderer/components/LockScreen.vue';
+import type { PrintJobVO } from '@shared/printer';
 
 const route = useRoute();
 const router = useRouter();
@@ -80,8 +110,37 @@ const currentTitle = computed(() => {
 });
 
 const clockText = ref(dayjs().format('YYYY-MM-DD HH:mm:ss'));
+const printQueue = ref<PrintJobVO[]>([]);
+const printQueueVisible = ref(false);
 let clockTimer: ReturnType<typeof setInterval> | null = null;
+let queueTimer: ReturnType<typeof setInterval> | null = null;
 let idleTimer: ReturnType<typeof setTimeout> | null = null;
+
+async function refreshPrintQueue(): Promise<void> {
+  try {
+    printQueue.value = await printerApi.queueList({ silent: true });
+  } catch {
+    // ignore
+  }
+}
+
+function openPrintQueueDialog(): void {
+  void refreshPrintQueue();
+  printQueueVisible.value = true;
+}
+
+async function retryPrintJob(jobId: string): Promise<void> {
+  const res = await printerApi.retryJob(jobId);
+  if (res.printed) {
+    ElMessage.success('补打成功');
+    await refreshPrintQueue();
+  }
+}
+
+async function clearPrintJob(jobId: string): Promise<void> {
+  await printerApi.clearJob(jobId);
+  await refreshPrintQueue();
+}
 
 function resetIdleTimer(): void {
   if (idleTimer) {
@@ -139,11 +198,16 @@ onMounted(() => {
   clockTimer = setInterval(() => {
     clockText.value = dayjs().format('YYYY-MM-DD HH:mm:ss');
   }, 1000);
+  void refreshPrintQueue();
+  queueTimer = setInterval(() => {
+    void refreshPrintQueue();
+  }, 5000);
   resetIdleTimer();
 });
 
 onUnmounted(() => {
   if (clockTimer) clearInterval(clockTimer);
+  if (queueTimer) clearInterval(queueTimer);
   if (idleTimer) clearTimeout(idleTimer);
 });
 </script>

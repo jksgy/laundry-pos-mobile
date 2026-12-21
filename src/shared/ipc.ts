@@ -249,7 +249,40 @@ export const IPC_CHANNELS = {
   BACKUP_LIST: 'backup:list',
   BACKUP_NOW: 'backup:now',
   BACKUP_EXPORT_ZIP: 'backup:exportZip',
-  BACKUP_RESTORE: 'backup:restore'
+  BACKUP_RESTORE: 'backup:restore',
+
+  // 阶段 2：商品价格、收衣开单、拍照、挂单、打印
+  CATALOG_GET_FULL: 'catalog:getFull',
+  CATALOG_SAVE_GROUP: 'catalog:saveGroup',
+  CATALOG_SAVE_CATEGORY: 'catalog:saveCategory',
+  CATALOG_SAVE_SERVICE_TYPE: 'catalog:saveServiceType',
+  CATALOG_BATCH_SAVE_PRICES: 'catalog:batchSavePrices',
+  CATALOG_SAVE_ADDON: 'catalog:saveAddon',
+  CATALOG_SAVE_DICT_ITEM: 'catalog:saveDictItem',
+  CATALOG_EXPORT_PRICES_EXCEL: 'catalog:exportPricesExcel',
+  CATALOG_PREVIEW_PRICES_EXCEL: 'catalog:previewPricesExcel',
+  CATALOG_CONFIRM_IMPORT_PRICES: 'catalog:confirmImportPrices',
+
+  PHOTO_SAVE: 'photo:save',
+  PHOTO_READ_BASE64: 'photo:readBase64',
+  HELD_LIST: 'held:list',
+  HELD_SAVE: 'held:save',
+  HELD_DELETE: 'held:delete',
+
+  ORDER_CREATE: 'order:create',
+  ORDER_LIST: 'order:list',
+  ORDER_DETAIL: 'order:detail',
+
+  PRINTER_LIST: 'printer:list',
+  PRINTER_GET_CONFIG: 'printer:getConfig',
+  PRINTER_SAVE_CONFIG: 'printer:saveConfig',
+  PRINTER_PRINT_RECEIPT: 'printer:printReceipt',
+  PRINTER_PRINT_LABELS: 'printer:printLabels',
+  PRINTER_TEST: 'printer:test',
+  PRINTER_OPEN_CASHBOX: 'printer:openCashbox',
+  PRINTER_QUEUE_LIST: 'printer:queueList',
+  PRINTER_RETRY_JOB: 'printer:retryJob',
+  PRINTER_CLEAR_JOB: 'printer:clearJob'
 } as const;
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS];

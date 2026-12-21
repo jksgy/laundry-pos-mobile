@@ -24,6 +24,31 @@ import {
   type UpdateStaffDTO
 } from '@shared/ipc';
 import type { AppSettings } from '@shared/settings';
+import type {
+  AddonServiceVO,
+  CategoryGroupVO,
+  CategoryVO,
+  DictItemVO,
+  FullCatalogVO,
+  PriceCellDTO,
+  PriceImportPreviewVO,
+  PriceImportRow,
+  SaveAddonDTO,
+  SaveCategoryDTO,
+  SaveDictItemDTO,
+  SaveGroupDTO,
+  SaveServiceTypeDTO,
+  ServiceTypeVO
+} from '@shared/catalog';
+import type {
+  CreateOrderDTO,
+  HeldOrderVO,
+  OrderDetailVO,
+  OrderQuery,
+  OrderSummaryVO,
+  SaveHeldOrderDTO
+} from '@shared/order';
+import type { PrinterConfig, PrintJobVO, SystemPrinterInfo } from '@shared/printer';
 
 function invoke<T>(channel: string, payload?: unknown): Promise<Result<T>> {
   return ipcRenderer.invoke(channel, payload) as Promise<Result<T>>;
@@ -77,6 +102,76 @@ export const api = {
       invoke(IPC_CHANNELS.BACKUP_EXPORT_ZIP),
     restore: (dto?: RestoreBackupDTO): Promise<Result<{ relaunching: boolean }>> =>
       invoke(IPC_CHANNELS.BACKUP_RESTORE, dto ?? {})
+  },
+  catalog: {
+    getFull: (includeDisabled = false): Promise<Result<FullCatalogVO>> =>
+      invoke(IPC_CHANNELS.CATALOG_GET_FULL, { includeDisabled }),
+    saveGroup: (dto: SaveGroupDTO): Promise<Result<CategoryGroupVO>> =>
+      invoke(IPC_CHANNELS.CATALOG_SAVE_GROUP, dto),
+    saveCategory: (dto: SaveCategoryDTO): Promise<Result<CategoryVO>> =>
+      invoke(IPC_CHANNELS.CATALOG_SAVE_CATEGORY, dto),
+    saveServiceType: (dto: SaveServiceTypeDTO): Promise<Result<ServiceTypeVO>> =>
+      invoke(IPC_CHANNELS.CATALOG_SAVE_SERVICE_TYPE, dto),
+    batchSavePrices: (items: PriceCellDTO[]): Promise<Result<void>> =>
+      invoke(IPC_CHANNELS.CATALOG_BATCH_SAVE_PRICES, { items }),
+    saveAddon: (dto: SaveAddonDTO): Promise<Result<AddonServiceVO>> =>
+      invoke(IPC_CHANNELS.CATALOG_SAVE_ADDON, dto),
+    saveDictItem: (dto: SaveDictItemDTO): Promise<Result<DictItemVO>> =>
+      invoke(IPC_CHANNELS.CATALOG_SAVE_DICT_ITEM, dto),
+    exportPricesExcel: (): Promise<Result<{ filePath: string } | null>> =>
+      invoke(IPC_CHANNELS.CATALOG_EXPORT_PRICES_EXCEL),
+    previewPricesExcel: (): Promise<Result<PriceImportPreviewVO | null>> =>
+      invoke(IPC_CHANNELS.CATALOG_PREVIEW_PRICES_EXCEL),
+    confirmImportPrices: (
+      rows: PriceImportRow[]
+    ): Promise<Result<{ inserted: number; updated: number }>> =>
+      invoke(IPC_CHANNELS.CATALOG_CONFIRM_IMPORT_PRICES, { rows })
+  },
+  photo: {
+    save: (dataUrl: string, tempKey: string, seq: number): Promise<Result<{ relativePath: string }>> =>
+      invoke(IPC_CHANNELS.PHOTO_SAVE, { dataUrl, tempKey, seq }),
+    readBase64: (relativePath: string): Promise<Result<{ dataUrl: string }>> =>
+      invoke(IPC_CHANNELS.PHOTO_READ_BASE64, { relativePath })
+  },
+  held: {
+    list: (): Promise<Result<HeldOrderVO[]>> => invoke(IPC_CHANNELS.HELD_LIST),
+    save: (dto: SaveHeldOrderDTO): Promise<Result<HeldOrderVO>> =>
+      invoke(IPC_CHANNELS.HELD_SAVE, dto),
+    delete: (id: number): Promise<Result<void>> => invoke(IPC_CHANNELS.HELD_DELETE, { id })
+  },
+  order: {
+    create: (dto: CreateOrderDTO): Promise<Result<{ order: OrderDetailVO; printQueued: boolean }>> =>
+      invoke(IPC_CHANNELS.ORDER_CREATE, dto),
+    list: (query: OrderQuery): Promise<Result<PageResult<OrderSummaryVO>>> =>
+      invoke(IPC_CHANNELS.ORDER_LIST, query),
+    detail: (params: { id?: number; orderNo?: string }): Promise<Result<OrderDetailVO>> =>
+      invoke(IPC_CHANNELS.ORDER_DETAIL, params)
+  },
+  printer: {
+    list: (): Promise<Result<SystemPrinterInfo[]>> => invoke(IPC_CHANNELS.PRINTER_LIST),
+    getConfig: (): Promise<Result<PrinterConfig>> => invoke(IPC_CHANNELS.PRINTER_GET_CONFIG),
+    saveConfig: (patch: Partial<PrinterConfig>): Promise<Result<PrinterConfig>> =>
+      invoke(IPC_CHANNELS.PRINTER_SAVE_CONFIG, patch),
+    printReceipt: (
+      orderId: number,
+      isReprint = true
+    ): Promise<Result<{ printed: boolean; jobId?: string }>> =>
+      invoke(IPC_CHANNELS.PRINTER_PRINT_RECEIPT, { orderId, isReprint }),
+    printLabels: (
+      orderId: number,
+      itemIds?: number[],
+      isReprint = true
+    ): Promise<Result<{ printed: boolean; jobId?: string }>> =>
+      invoke(IPC_CHANNELS.PRINTER_PRINT_LABELS, { orderId, itemIds, isReprint }),
+    test: (type: 'receipt' | 'label'): Promise<Result<void>> =>
+      invoke(IPC_CHANNELS.PRINTER_TEST, { type }),
+    openCashbox: (reason?: string): Promise<Result<void>> =>
+      invoke(IPC_CHANNELS.PRINTER_OPEN_CASHBOX, { reason }),
+    queueList: (): Promise<Result<PrintJobVO[]>> => invoke(IPC_CHANNELS.PRINTER_QUEUE_LIST),
+    retryJob: (jobId: string): Promise<Result<{ printed: boolean }>> =>
+      invoke(IPC_CHANNELS.PRINTER_RETRY_JOB, { jobId }),
+    clearJob: (jobId: string): Promise<Result<void>> =>
+      invoke(IPC_CHANNELS.PRINTER_CLEAR_JOB, { jobId })
   }
 };
 
