@@ -3,6 +3,10 @@ import { getDb, transaction } from '@main/db';
 import {
   category,
   heldOrder,
+  member,
+  memberCard,
+  memberCardLog,
+  memberLevel,
   orderItem,
   orderItemPhoto,
   orderItemStatusLog,
@@ -12,8 +16,10 @@ import {
   serviceType,
   staff
 } from '@main/db/schema';
-import { nowDateTime } from '@main/utils/time';
+import { nowDateTime, todayDateStr } from '@main/utils/time';
+import { allocateDeduction } from '@shared/allocate';
 import { AppError, ERROR_CODES, type PageResult } from '@shared/ipc';
+import type { CardApplicableRule } from '@shared/member';
 import { calculateOrderPricing, type PriceMode } from '@shared/pricing';
 import type {
   CreateOrderDTO,
@@ -30,8 +36,11 @@ import type {
   PayStatus,
   SaveHeldOrderDTO
 } from '@shared/order';
+import { ledgerService } from './ledger.service';
+import { changePointsInTx, checkAndUpgradeLevelInTx } from './member.service';
 import { orderNoService } from './orderNo.service';
 import { operationLogService } from './operationLog.service';
+import { settingService } from './setting.service';
 
 interface OperatorCtx {
   staffId: number;
@@ -63,6 +72,7 @@ export const orderService = {
     }
 
     const db = getDb();
+    const settings = settingService.getAll();
     const catRows = db.select().from(category).all();
     const catMap = new Map(catRows.map((c) => [c.id, c]));
     const srvRows = db.select().from(serviceType).all();
@@ -70,12 +80,41 @@ export const orderService = {
     const priceRows = db.select().from(price).all();
     const priceMap = new Map(priceRows.map((p) => [`${p.categoryId}_${p.serviceTypeId}`, p]));
 
+    // 校验会员信息与等级折扣
+    let isMember = false;
+    let memberDiscountPermille = 1000;
+    if (dto.memberId) {
+      const mRow = db.select().from(member).where(eq(member.id, dto.memberId)).get();
+      if (!mRow) {
+        throw new AppError(ERROR_CODES.MEMBER_001, '关联会员不存在');
+      }
+      if (mRow.status !== 'active') {
+        throw new AppError(ERROR_CODES.SYS_002, '该会员已停用或已退卡，无法使用会员权益');
+      }
+      const lvl = db.select().from(memberLevel).where(eq(memberLevel.id, mRow.levelId)).get();
+      isMember = true;
+      memberDiscountPermille = lvl?.discountRate ?? 1000;
+    }
+
+    const pointsDeductFen = dto.pointsDeductFen ?? 0;
+    if (pointsDeductFen > 0) {
+      if (!dto.memberId) {
+        throw new AppError(ERROR_CODES.SYS_002, '仅会员可使用积分抵现');
+      }
+      if (!settings.pointsEnabled || settings.pointsPerYuanRedeem <= 0) {
+        throw new AppError(ERROR_CODES.SYS_002, '当前未开启积分抵现功能');
+      }
+    }
+
     // 后端重算计价
     const pricingInputs = dto.items.map((item) => {
       const cat = catMap.get(item.categoryId);
       const srv = srvMap.get(item.serviceTypeId);
       if (!cat || !srv) {
         throw new AppError(ERROR_CODES.SYS_002, '包含无效的品类或服务类型');
+      }
+      if (item.memberCardId && !dto.memberId) {
+        throw new AppError(ERROR_CODES.SYS_002, '散客订单不能使用会员次卡');
       }
       const priceRow = priceMap.get(`${item.categoryId}_${item.serviceTypeId}`);
       return {
@@ -91,11 +130,11 @@ export const orderService = {
 
     const pricing = calculateOrderPricing({
       items: pricingInputs,
-      isMember: false,
-      memberDiscountPermille: 1000,
+      isMember,
+      memberDiscountPermille,
       orderDiscountFen: dto.orderDiscountFen ?? 0,
       orderDiscountPermille: dto.orderDiscountPermille ?? 1000,
-      pointsDeductFen: dto.pointsDeductFen ?? 0,
+      pointsDeductFen,
       roundOffRule: dto.roundOffRule ?? 'none'
     });
 
@@ -121,6 +160,7 @@ export const orderService = {
     }
 
     const now = nowDateTime();
+    const today = todayDateStr();
     const hasUrgent = dto.items.some((it) => Boolean(it.isUrgent));
 
     const createdOrderId = transaction((txDb) => {
@@ -196,6 +236,57 @@ export const orderService = {
           .returning()
           .get();
 
+        // 若使用次卡抵扣，在事务内校验并扣减 1 次
+        if (item.memberCardId) {
+          const cardRow = txDb
+            .select()
+            .from(memberCard)
+            .where(eq(memberCard.id, item.memberCardId))
+            .get();
+          if (!cardRow || cardRow.memberId !== dto.memberId) {
+            throw new AppError(ERROR_CODES.MEMBER_003, '所选次卡不存在或不属于该会员');
+          }
+          if (cardRow.status !== 'active' || cardRow.remainingTimes <= 0) {
+            throw new AppError(ERROR_CODES.MEMBER_003, `次卡「${cardRow.name}」剩余次数不足或已失效`);
+          }
+          if (cardRow.expiresAt && cardRow.expiresAt < today) {
+            throw new AppError(ERROR_CODES.MEMBER_003, `次卡「${cardRow.name}」已过期（有效期至 ${cardRow.expiresAt}）`);
+          }
+          const rules = parseJsonArray<CardApplicableRule>(cardRow.applicableRulesJson);
+          if (
+            rules.length > 0 &&
+            !rules.some(
+              (r) => r.categoryId === item.categoryId && (!r.serviceTypeId || r.serviceTypeId === item.serviceTypeId)
+            )
+          ) {
+            throw new AppError(ERROR_CODES.MEMBER_003, `次卡「${cardRow.name}」不适用于「${cat.name}-${srv.name}」`);
+          }
+
+          const remainingAfter = cardRow.remainingTimes - 1;
+          txDb
+            .update(memberCard)
+            .set({
+              remainingTimes: remainingAfter,
+              status: remainingAfter === 0 ? 'used_up' : 'active'
+            })
+            .where(eq(memberCard.id, cardRow.id))
+            .run();
+
+          txDb
+            .insert(memberCardLog)
+            .values({
+              memberCardId: cardRow.id,
+              orderId: insertedOrder.id,
+              orderItemId: insertedItem.id,
+              timesChange: -1,
+              remainingAfter,
+              staffId: ctx.staffId,
+              remark: `订单 ${orderNo} 衣物 ${itemNo} 次卡抵扣`,
+              createdAt: now
+            })
+            .run();
+        }
+
         // 写入衣物初始状态日志
         txDb
           .insert(orderItemStatusLog)
@@ -222,8 +313,57 @@ export const orderService = {
         }
       }
 
-      // 写入支付流水
+      // 扣减积分抵现
+      if (dto.memberId && pricing.pointsDeductAmount > 0) {
+        const pointsNeeded = Math.ceil((pricing.pointsDeductAmount * settings.pointsPerYuanRedeem) / 100);
+        if (pointsNeeded > 0) {
+          changePointsInTx(txDb, {
+            memberId: dto.memberId,
+            type: 'redeem',
+            pointsChange: -pointsNeeded,
+            orderId: insertedOrder.id,
+            staffId: ctx.staffId,
+            remark: `订单 ${orderNo} 积分抵现`
+          });
+        }
+      }
+
+      // 写入支付流水（支持会员余额支付与混合支付）
       for (const p of validPayments) {
+        let balancePrincipal = 0;
+        let balanceGift = 0;
+
+        if (p.payMethod === 'balance') {
+          if (!dto.memberId) {
+            throw new AppError(ERROR_CODES.MEMBER_001, '散客订单不能使用会员余额支付');
+          }
+          const latestMember = txDb.select().from(member).where(eq(member.id, dto.memberId)).get();
+          if (!latestMember) {
+            throw new AppError(ERROR_CODES.MEMBER_001, '会员不存在');
+          }
+          if (p.amount > latestMember.principalBalance + latestMember.giftBalance) {
+            throw new AppError(ERROR_CODES.MEMBER_002, '会员余额不足，请使用混合支付或先充值');
+          }
+          const split = allocateDeduction(
+            p.amount,
+            latestMember.principalBalance,
+            latestMember.giftBalance,
+            settings.balanceDeductOrder
+          );
+          balancePrincipal = split.principal;
+          balanceGift = split.gift;
+
+          ledgerService.changeBalanceInTx(txDb, {
+            memberId: dto.memberId,
+            type: 'consume',
+            principalChange: -split.principal,
+            giftChange: -split.gift,
+            orderId: insertedOrder.id,
+            staffId: ctx.staffId,
+            remark: `订单 ${orderNo} 余额消费`
+          });
+        }
+
         txDb
           .insert(payment)
           .values({
@@ -232,14 +372,47 @@ export const orderService = {
             payMethod: p.payMethod,
             amount: p.amount,
             direction: 'in',
-            balancePrincipal: 0,
-            balanceGift: 0,
+            balancePrincipal,
+            balanceGift,
             staffId: ctx.staffId,
             shiftId: null,
             remark: '收衣开单收款',
             createdAt: now
           })
           .run();
+      }
+
+      // 更新会员消费统计、消费得积分及等级自动升级
+      if (dto.memberId) {
+        const mNow = txDb.select().from(member).where(eq(member.id, dto.memberId)).get();
+        if (mNow) {
+          txDb
+            .update(member)
+            .set({
+              totalConsume: mNow.totalConsume + totalPaid,
+              visitCount: mNow.visitCount + 1,
+              lastVisitAt: now,
+              updatedAt: now
+            })
+            .where(eq(member.id, dto.memberId))
+            .run();
+
+          if (settings.pointsEnabled && settings.pointsPerYuan > 0 && totalPaid >= 100) {
+            const earnPoints = Math.floor(totalPaid / 100) * settings.pointsPerYuan;
+            if (earnPoints > 0) {
+              changePointsInTx(txDb, {
+                memberId: dto.memberId,
+                type: 'earn',
+                pointsChange: earnPoints,
+                orderId: insertedOrder.id,
+                staffId: ctx.staffId,
+                remark: `订单 ${orderNo} 消费得积分`
+              });
+            }
+          }
+
+          checkAndUpgradeLevelInTx(txDb, dto.memberId);
+        }
       }
 
       // 删除对应挂单

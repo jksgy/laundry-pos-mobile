@@ -15,6 +15,13 @@
       "when": 1797827604674,
       "tag": "0001_stage2_catalog_and_orders",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1797859056081,
+      "tag": "0002_stage3_member_system",
+      "breakpoints": true
     }
   ]
 }

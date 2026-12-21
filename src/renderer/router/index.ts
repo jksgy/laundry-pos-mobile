@@ -6,6 +6,7 @@ import MainLayout from '@renderer/layouts/MainLayout.vue';
 import HomeView from '@renderer/views/home/HomeView.vue';
 import ReceiveView from '@renderer/views/receive/ReceiveView.vue';
 import OrdersView from '@renderer/views/orders/OrdersView.vue';
+import MembersView from '@renderer/views/members/MembersView.vue';
 import SettingsView from '@renderer/views/settings/SettingsView.vue';
 import StagePlaceholder from '@renderer/components/StagePlaceholder.vue';
 
@@ -40,16 +41,7 @@ const routes: RouteRecordRaw[] = [
         }
       },
       { path: 'orders', name: 'orders', component: OrdersView },
-      {
-        path: 'members',
-        name: 'members',
-        component: StagePlaceholder,
-        props: {
-          title: '会员管理',
-          stage: '阶段 3 实现',
-          description: '支持会员档案、等级折扣、本金/赠送分账充值、次卡与老会员导入。'
-        }
-      },
+      { path: 'members', name: 'members', component: MembersView },
       {
         path: 'reports',
         name: 'reports',

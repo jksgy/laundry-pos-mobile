@@ -49,6 +49,26 @@ import type {
   SaveHeldOrderDTO
 } from '@shared/order';
 import type { PrinterConfig, PrintJobVO, SystemPrinterInfo } from '@shared/printer';
+import type {
+  AdjustBalanceDTO,
+  CardTemplateVO,
+  CreateMemberDTO,
+  CreateRechargeDTO,
+  MemberDetailVO,
+  MemberImportPreviewVO,
+  MemberImportValidRow,
+  MemberLevelVO,
+  MemberQuery,
+  MemberVO,
+  RechargeRuleVO,
+  RefundMemberCardDTO,
+  RevokeRechargeDTO,
+  SaveCardTemplateDTO,
+  SaveMemberLevelDTO,
+  SaveRechargeRuleDTO,
+  SellCardDTO,
+  UpdateMemberDTO
+} from '@shared/member';
 
 function invoke<T>(channel: string, payload?: unknown): Promise<Result<T>> {
   return ipcRenderer.invoke(channel, payload) as Promise<Result<T>>;
@@ -172,6 +192,51 @@ export const api = {
       invoke(IPC_CHANNELS.PRINTER_RETRY_JOB, { jobId }),
     clearJob: (jobId: string): Promise<Result<void>> =>
       invoke(IPC_CHANNELS.PRINTER_CLEAR_JOB, { jobId })
+  },
+  member: {
+    listLevels: (): Promise<Result<MemberLevelVO[]>> => invoke(IPC_CHANNELS.MEMBER_LEVEL_LIST),
+    saveLevel: (dto: SaveMemberLevelDTO): Promise<Result<MemberLevelVO>> =>
+      invoke(IPC_CHANNELS.MEMBER_LEVEL_SAVE, dto),
+    listRechargeRules: (includeDisabled = false): Promise<Result<RechargeRuleVO[]>> =>
+      invoke(IPC_CHANNELS.MEMBER_RECHARGE_RULE_LIST, { includeDisabled }),
+    saveRechargeRule: (dto: SaveRechargeRuleDTO): Promise<Result<RechargeRuleVO>> =>
+      invoke(IPC_CHANNELS.MEMBER_RECHARGE_RULE_SAVE, dto),
+    listCardTemplates: (includeDisabled = false): Promise<Result<CardTemplateVO[]>> =>
+      invoke(IPC_CHANNELS.MEMBER_CARD_TEMPLATE_LIST, { includeDisabled }),
+    saveCardTemplate: (dto: SaveCardTemplateDTO): Promise<Result<CardTemplateVO>> =>
+      invoke(IPC_CHANNELS.MEMBER_CARD_TEMPLATE_SAVE, dto),
+    list: (query: MemberQuery): Promise<Result<PageResult<MemberVO>>> =>
+      invoke(IPC_CHANNELS.MEMBER_LIST, query),
+    searchQuick: (keyword: string, limit = 10): Promise<Result<MemberVO[]>> =>
+      invoke(IPC_CHANNELS.MEMBER_SEARCH_QUICK, { keyword, limit }),
+    detail: (id: number): Promise<Result<MemberDetailVO>> =>
+      invoke(IPC_CHANNELS.MEMBER_DETAIL, { id }),
+    create: (dto: CreateMemberDTO): Promise<Result<MemberVO>> =>
+      invoke(IPC_CHANNELS.MEMBER_CREATE, dto),
+    update: (dto: UpdateMemberDTO): Promise<Result<MemberVO>> =>
+      invoke(IPC_CHANNELS.MEMBER_UPDATE, dto),
+    recharge: (dto: CreateRechargeDTO): Promise<Result<MemberDetailVO>> =>
+      invoke(IPC_CHANNELS.MEMBER_RECHARGE, dto),
+    revokeRecharge: (dto: RevokeRechargeDTO): Promise<Result<MemberDetailVO>> =>
+      invoke(IPC_CHANNELS.MEMBER_RECHARGE_REVOKE, dto),
+    sellCard: (dto: SellCardDTO): Promise<Result<MemberDetailVO>> =>
+      invoke(IPC_CHANNELS.MEMBER_SELL_CARD, dto),
+    adjustBalance: (dto: AdjustBalanceDTO): Promise<Result<MemberDetailVO>> =>
+      invoke(IPC_CHANNELS.MEMBER_ADJUST_BALANCE, dto),
+    refundCard: (
+      dto: RefundMemberCardDTO
+    ): Promise<Result<{ detail: MemberDetailVO; refundedFen: number }>> =>
+      invoke(IPC_CHANNELS.MEMBER_REFUND_CARD, dto),
+    exportImportTemplate: (): Promise<Result<{ filePath: string } | null>> =>
+      invoke(IPC_CHANNELS.MEMBER_EXPORT_IMPORT_TEMPLATE),
+    previewImportExcel: (): Promise<Result<MemberImportPreviewVO | null>> =>
+      invoke(IPC_CHANNELS.MEMBER_PREVIEW_IMPORT_EXCEL),
+    confirmImport: (
+      rows: MemberImportValidRow[]
+    ): Promise<Result<{ imported: number; skipped: number }>> =>
+      invoke(IPC_CHANNELS.MEMBER_CONFIRM_IMPORT, { rows }),
+    exportExcel: (query: MemberQuery): Promise<Result<{ filePath: string } | null>> =>
+      invoke(IPC_CHANNELS.MEMBER_EXPORT_EXCEL, query)
   }
 };
 

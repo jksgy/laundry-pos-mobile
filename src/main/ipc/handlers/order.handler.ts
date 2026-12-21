@@ -1,5 +1,6 @@
 import { registerHandler } from '@main/ipc/registry';
 import { orderService } from '@main/services/order.service';
+import { memberService } from '@main/services/member.service';
 import { photoService } from '@main/services/photo.service';
 import { settingService } from '@main/services/setting.service';
 import { printerService } from '@main/hardware/printer.service';
@@ -31,6 +32,25 @@ export function buildReceiptDataFromOrder(
           .map((p) => `${PAY_METHOD_LABELS[p.payMethod] ?? p.payMethod} ${formatMoney(p.amount)}`)
           .join(' + ');
 
+  let memberBalanceAfter: number | null = null;
+  let memberCardSummaries: string[] | undefined;
+  if (detail.memberId) {
+    try {
+      const mDetail = memberService.detail(detail.memberId);
+      memberBalanceAfter = mDetail.totalBalance;
+      const usedCardIds = new Set(
+        detail.items.map((i) => i.memberCardId).filter((id): id is number => Boolean(id))
+      );
+      if (usedCardIds.size > 0) {
+        memberCardSummaries = mDetail.cards
+          .filter((c) => usedCardIds.has(c.id))
+          .map((c) => `${c.name} 剩${c.remainingTimes}次`);
+      }
+    } catch {
+      // 会员信息查询失败不阻塞打印
+    }
+  }
+
   return {
     shopName: settings.shopName,
     shopPhone: settings.shopPhone,
@@ -59,6 +79,8 @@ export function buildReceiptDataFromOrder(
     payableAmount: detail.payableAmount,
     paidAmount: detail.paidAmount,
     paySummary,
+    memberBalanceAfter,
+    memberCardSummaries,
     isReprint
   };
 }

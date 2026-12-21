@@ -68,6 +68,7 @@ export interface ReceiptPrintData {
   paidAmount: number;
   paySummary: string;
   memberBalanceAfter?: number | null;
+  memberCardSummaries?: string[];
   isReprint?: boolean;
 }
 

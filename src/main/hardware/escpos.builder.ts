@@ -138,6 +138,11 @@ export function buildReceiptEscPos(data: ReceiptPrintData, config: PrinterConfig
   if (data.memberBalanceAfter !== undefined && data.memberBalanceAfter !== null) {
     chunks.push(encodeGbkLine(`会员余额: ${formatMoney(data.memberBalanceAfter)}`));
   }
+  if (data.memberCardSummaries && data.memberCardSummaries.length > 0) {
+    for (const summary of data.memberCardSummaries) {
+      chunks.push(encodeGbkLine(`次卡余次: ${summary}`));
+    }
+  }
 
   chunks.push(encodeGbkLine(divider));
 

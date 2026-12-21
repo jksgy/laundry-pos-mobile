@@ -16,6 +16,7 @@
     <div class="settings-body">
       <ShopInfoTab v-if="activeTab === 'shop'" />
       <CatalogPriceTab v-else-if="activeTab === 'catalog'" />
+      <MemberRulesTab v-else-if="activeTab === 'memberRules'" />
       <PrinterSettingsTab v-else-if="activeTab === 'printer'" />
       <StaffManageTab v-else-if="activeTab === 'staff'" />
       <BusinessRulesTab v-else-if="activeTab === 'rules'" />
@@ -31,6 +32,7 @@ import { useAuthStore } from '@renderer/stores/auth';
 import { PERMISSIONS, type Permission } from '@shared/permissions';
 import ShopInfoTab from './tabs/ShopInfoTab.vue';
 import CatalogPriceTab from './tabs/CatalogPriceTab.vue';
+import MemberRulesTab from './tabs/MemberRulesTab.vue';
 import PrinterSettingsTab from './tabs/PrinterSettingsTab.vue';
 import StaffManageTab from './tabs/StaffManageTab.vue';
 import BusinessRulesTab from './tabs/BusinessRulesTab.vue';
@@ -38,7 +40,7 @@ import DataManageTab from './tabs/DataManageTab.vue';
 import AboutTab from './tabs/AboutTab.vue';
 
 interface TabItem {
-  key: 'shop' | 'catalog' | 'printer' | 'staff' | 'rules' | 'data' | 'about';
+  key: 'shop' | 'catalog' | 'memberRules' | 'printer' | 'staff' | 'rules' | 'data' | 'about';
   label: string;
   permission?: Permission;
 }
@@ -46,6 +48,7 @@ interface TabItem {
 const allTabs: TabItem[] = [
   { key: 'shop', label: '店铺信息' },
   { key: 'catalog', label: '价格与服务' },
+  { key: 'memberRules', label: '会员与储值', permission: PERMISSIONS.SETTING_MANAGE },
   { key: 'printer', label: '打印设置' },
   { key: 'staff', label: '员工管理', permission: PERMISSIONS.STAFF_MANAGE },
   { key: 'rules', label: '业务规则' },

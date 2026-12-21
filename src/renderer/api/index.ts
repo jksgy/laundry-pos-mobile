@@ -22,6 +22,20 @@ import type {
 } from '@shared/catalog';
 import type { CreateOrderDTO, OrderQuery, SaveHeldOrderDTO } from '@shared/order';
 import type { PrinterConfig } from '@shared/printer';
+import type {
+  AdjustBalanceDTO,
+  CreateMemberDTO,
+  CreateRechargeDTO,
+  MemberImportValidRow,
+  MemberQuery,
+  RefundMemberCardDTO,
+  RevokeRechargeDTO,
+  SaveCardTemplateDTO,
+  SaveMemberLevelDTO,
+  SaveRechargeRuleDTO,
+  SellCardDTO,
+  UpdateMemberDTO
+} from '@shared/member';
 
 export const authApi = {
   bootstrapStatus: (opts?: CallOptions) => unwrapResult(window.api.auth.bootstrapStatus(), opts),
@@ -141,4 +155,45 @@ export const printerApi = {
     unwrapResult(window.api.printer.retryJob(jobId), opts),
   clearJob: (jobId: string, opts?: CallOptions) =>
     unwrapResult(window.api.printer.clearJob(jobId), opts)
+};
+
+export const memberApi = {
+  listLevels: (opts?: CallOptions) => unwrapResult(window.api.member.listLevels(), opts),
+  saveLevel: (dto: SaveMemberLevelDTO, opts?: CallOptions) =>
+    unwrapResult(window.api.member.saveLevel(toPlainPayload(dto)), opts),
+  listRechargeRules: (includeDisabled = false, opts?: CallOptions) =>
+    unwrapResult(window.api.member.listRechargeRules(includeDisabled), opts),
+  saveRechargeRule: (dto: SaveRechargeRuleDTO, opts?: CallOptions) =>
+    unwrapResult(window.api.member.saveRechargeRule(toPlainPayload(dto)), opts),
+  listCardTemplates: (includeDisabled = false, opts?: CallOptions) =>
+    unwrapResult(window.api.member.listCardTemplates(includeDisabled), opts),
+  saveCardTemplate: (dto: SaveCardTemplateDTO, opts?: CallOptions) =>
+    unwrapResult(window.api.member.saveCardTemplate(toPlainPayload(dto)), opts),
+  list: (query: MemberQuery, opts?: CallOptions) =>
+    unwrapResult(window.api.member.list(toPlainPayload(query)), opts),
+  searchQuick: (keyword: string, limit = 10, opts?: CallOptions) =>
+    unwrapResult(window.api.member.searchQuick(keyword, limit), opts),
+  detail: (id: number, opts?: CallOptions) => unwrapResult(window.api.member.detail(id), opts),
+  create: (dto: CreateMemberDTO, opts?: CallOptions) =>
+    unwrapResult(window.api.member.create(toPlainPayload(dto)), opts),
+  update: (dto: UpdateMemberDTO, opts?: CallOptions) =>
+    unwrapResult(window.api.member.update(toPlainPayload(dto)), opts),
+  recharge: (dto: CreateRechargeDTO, opts?: CallOptions) =>
+    unwrapResult(window.api.member.recharge(toPlainPayload(dto)), opts),
+  revokeRecharge: (dto: RevokeRechargeDTO, opts?: CallOptions) =>
+    unwrapResult(window.api.member.revokeRecharge(toPlainPayload(dto)), opts),
+  sellCard: (dto: SellCardDTO, opts?: CallOptions) =>
+    unwrapResult(window.api.member.sellCard(toPlainPayload(dto)), opts),
+  adjustBalance: (dto: AdjustBalanceDTO, opts?: CallOptions) =>
+    unwrapResult(window.api.member.adjustBalance(toPlainPayload(dto)), opts),
+  refundCard: (dto: RefundMemberCardDTO, opts?: CallOptions) =>
+    unwrapResult(window.api.member.refundCard(toPlainPayload(dto)), opts),
+  exportImportTemplate: (opts?: CallOptions) =>
+    unwrapResult(window.api.member.exportImportTemplate(), opts),
+  previewImportExcel: (opts?: CallOptions) =>
+    unwrapResult(window.api.member.previewImportExcel(), opts),
+  confirmImport: (rows: MemberImportValidRow[], opts?: CallOptions) =>
+    unwrapResult(window.api.member.confirmImport(toPlainPayload(rows)), opts),
+  exportExcel: (query: MemberQuery, opts?: CallOptions) =>
+    unwrapResult(window.api.member.exportExcel(toPlainPayload(query)), opts)
 };

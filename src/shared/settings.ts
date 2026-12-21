@@ -14,6 +14,9 @@ export interface AppSettings {
   cardRefundRule: CardRefundRule;
   allowCreditOrder: boolean;
   defaultPickupDays: number;
+  pointsEnabled: boolean;
+  pointsPerYuan: number;
+  pointsPerYuanRedeem: number;
 }
 
 export interface SettingMeta<K extends keyof AppSettings = keyof AppSettings> {
@@ -89,6 +92,24 @@ export const SETTING_DEFINITIONS: { [K in keyof AppSettings]: SettingMeta<K> } =
     defaultValue: 3,
     label: '默认取衣天数',
     description: '当服务类型未单独配置时的默认预计取衣天数'
+  },
+  pointsEnabled: {
+    key: 'pointsEnabled',
+    defaultValue: false,
+    label: '开启会员积分',
+    description: '开启后消费可自动累积积分并支持积分抵现'
+  },
+  pointsPerYuan: {
+    key: 'pointsPerYuan',
+    defaultValue: 1,
+    label: '每消费 1 元赠送积分',
+    description: '按订单实付金额每满 1 元累积的积分数'
+  },
+  pointsPerYuanRedeem: {
+    key: 'pointsPerYuanRedeem',
+    defaultValue: 100,
+    label: '多少积分可抵扣 1 元',
+    description: '结账时积分抵现的兑换比例，例如 100 表示 100 积分抵 1 元'
   }
 };
 
@@ -104,6 +125,9 @@ export function getDefaultSettings(): AppSettings {
     balanceDeductOrder: SETTING_DEFINITIONS.balanceDeductOrder.defaultValue,
     cardRefundRule: SETTING_DEFINITIONS.cardRefundRule.defaultValue,
     allowCreditOrder: SETTING_DEFINITIONS.allowCreditOrder.defaultValue,
-    defaultPickupDays: SETTING_DEFINITIONS.defaultPickupDays.defaultValue
+    defaultPickupDays: SETTING_DEFINITIONS.defaultPickupDays.defaultValue,
+    pointsEnabled: SETTING_DEFINITIONS.pointsEnabled.defaultValue,
+    pointsPerYuan: SETTING_DEFINITIONS.pointsPerYuan.defaultValue,
+    pointsPerYuanRedeem: SETTING_DEFINITIONS.pointsPerYuanRedeem.defaultValue
   };
 }

@@ -282,7 +282,29 @@ export const IPC_CHANNELS = {
   PRINTER_OPEN_CASHBOX: 'printer:openCashbox',
   PRINTER_QUEUE_LIST: 'printer:queueList',
   PRINTER_RETRY_JOB: 'printer:retryJob',
-  PRINTER_CLEAR_JOB: 'printer:clearJob'
+  PRINTER_CLEAR_JOB: 'printer:clearJob',
+
+  // 阶段 3：会员、储值、次卡、导入导出
+  MEMBER_LEVEL_LIST: 'member:levelList',
+  MEMBER_LEVEL_SAVE: 'member:levelSave',
+  MEMBER_RECHARGE_RULE_LIST: 'member:rechargeRuleList',
+  MEMBER_RECHARGE_RULE_SAVE: 'member:rechargeRuleSave',
+  MEMBER_CARD_TEMPLATE_LIST: 'member:cardTemplateList',
+  MEMBER_CARD_TEMPLATE_SAVE: 'member:cardTemplateSave',
+  MEMBER_LIST: 'member:list',
+  MEMBER_SEARCH_QUICK: 'member:searchQuick',
+  MEMBER_DETAIL: 'member:detail',
+  MEMBER_CREATE: 'member:create',
+  MEMBER_UPDATE: 'member:update',
+  MEMBER_RECHARGE: 'member:recharge',
+  MEMBER_RECHARGE_REVOKE: 'member:rechargeRevoke',
+  MEMBER_SELL_CARD: 'member:sellCard',
+  MEMBER_ADJUST_BALANCE: 'member:adjustBalance',
+  MEMBER_REFUND_CARD: 'member:refundCard',
+  MEMBER_EXPORT_IMPORT_TEMPLATE: 'member:exportImportTemplate',
+  MEMBER_PREVIEW_IMPORT_EXCEL: 'member:previewImportExcel',
+  MEMBER_CONFIRM_IMPORT: 'member:confirmImport',
+  MEMBER_EXPORT_EXCEL: 'member:exportExcel'
 } as const;
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS];

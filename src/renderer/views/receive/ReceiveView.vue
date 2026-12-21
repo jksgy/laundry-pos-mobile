@@ -4,25 +4,67 @@
     <div class="left-panel">
       <el-card shadow="never" class="customer-card">
         <div class="customer-row">
-          <el-input
+          <el-autocomplete
             v-model="customerPhone"
-            placeholder="顾客手机号（散客可留空）"
-            maxlength="11"
+            :fetch-suggestions="queryMemberSuggestions"
+            placeholder="输入手机号(4位起联想会员)或留空"
+            :trigger-on-focus="false"
             clearable
-            style="width: 220px"
-          />
+            style="width: 245px"
+            @select="onSelectMemberSuggestion"
+          >
+            <template #default="{ item }">
+              <div class="member-opt">
+                <span>{{ item.name }}（{{ item.phone }}）</span>
+                <span class="member-opt-sub">{{ item.levelName }} · 余额 {{ formatMoney(item.totalBalance) }}</span>
+              </div>
+            </template>
+          </el-autocomplete>
           <el-input
             v-model="customerName"
             placeholder="顾客姓名"
             clearable
-            style="width: 160px"
+            style="width: 135px"
           />
+          <el-button
+            v-if="!selectedMember && isFullPhone"
+            type="success"
+            plain
+            @click="quickCreateMember"
+          >
+            转为会员
+          </el-button>
           <el-button plain @click="openHeldDialog">
             取挂单 ({{ heldList.length }})
           </el-button>
           <el-button plain :disabled="draftItems.length === 0" @click="handleHoldOrder">
             暂存挂单
           </el-button>
+        </div>
+
+        <div v-if="selectedMember" class="member-banner">
+          <div class="member-banner-info">
+            <el-tag type="warning" effect="dark" size="small">{{ selectedMember.levelName }}</el-tag>
+            <strong>{{ selectedMember.name }}</strong>
+            <span>折扣：{{ selectedMember.discountRate === 1000 ? '无' : `${(selectedMember.discountRate / 100).toFixed(1)}折` }}</span>
+            <span>余额：<strong>{{ formatMoney(selectedMember.totalBalance) }}</strong>（本金 {{ formatMoney(selectedMember.principalBalance) }} / 赠 {{ formatMoney(selectedMember.giftBalance) }}）</span>
+            <span v-if="activeMemberCards.length > 0">
+              可用次卡：<strong>{{ activeMemberCards.length }}</strong> 张
+            </span>
+            <span v-if="authStore.settings.pointsEnabled">积分：{{ selectedMember.points }}</span>
+          </div>
+          <div class="member-banner-actions">
+            <el-button
+              v-if="activeMemberCards.length > 0 && draftItems.length > 0"
+              size="small"
+              type="success"
+              plain
+              @click="autoMatchMemberCards"
+            >
+              智能匹配次卡
+            </el-button>
+            <el-button size="small" link type="danger" @click="clearSelectedMember">取消关联</el-button>
+          </div>
         </div>
       </el-card>
 
@@ -117,6 +159,9 @@
               <span class="item-title">
                 <strong>{{ idx + 1 }}.</strong>
                 <el-tag v-if="item.isUrgent" type="danger" size="small" class="mr-4">急</el-tag>
+                <el-tag v-if="item.memberCardId" type="success" size="small" class="mr-4">
+                  次卡抵扣
+                </el-tag>
                 {{ item.categoryName }} · {{ item.serviceTypeName }}
               </span>
               <span class="item-price">
@@ -155,10 +200,18 @@
             <el-input
               v-model="orderDiscountYuan"
               placeholder="0"
-              style="width: 90px"
+              style="width: 82px"
               :disabled="!canDiscount && !discountAuthToken"
               @click="maybeRequestDiscountAuth"
             />
+          </div>
+          <div
+            v-if="selectedMember && authStore.settings.pointsEnabled && maxPointsRedeemYuan > 0"
+            class="discount-row"
+          >
+            <el-checkbox v-model="usePointsRedeem">
+              积分抵现(最多¥{{ maxPointsRedeemYuan }})
+            </el-checkbox>
           </div>
         </div>
 
@@ -166,8 +219,17 @@
           <div>
             <div class="amount-sub">
               原价 {{ formatMoney(pricingResult.originalAmount) }}
+              <span v-if="pricingResult.memberDiscountAmount > 0">
+                ｜会员省 -{{ formatMoney(pricingResult.memberDiscountAmount) }}
+              </span>
+              <span v-if="pricingResult.cardDeductAmount > 0">
+                ｜次卡 -{{ formatMoney(pricingResult.cardDeductAmount) }}
+              </span>
               <span v-if="pricingResult.orderDiscountAmount > 0">
                 ｜优惠 -{{ formatMoney(pricingResult.orderDiscountAmount) }}
+              </span>
+              <span v-if="pricingResult.pointsDeductAmount > 0">
+                ｜积分 -{{ formatMoney(pricingResult.pointsDeductAmount) }}
               </span>
               <span v-if="pricingResult.roundOffAmount !== 0">
                 ｜抹零 {{ formatMoney(pricingResult.roundOffAmount) }}
@@ -244,6 +306,22 @@
               :step="0.5"
               @update:model-value="editingItem.quantityX100 = Math.round(($event || 1) * 100)"
             />
+          </el-form-item>
+
+          <el-form-item v-if="selectedMember && activeMemberCards.length > 0" label="次卡抵扣">
+            <el-select
+              v-model="editingItem.memberCardId"
+              clearable
+              placeholder="不使用次卡"
+              style="width: 100%"
+            >
+              <el-option
+                v-for="c in eligibleCardsForEditing"
+                :key="c.id"
+                :label="`${c.name}（剩余 ${c.remainingTimes} 次）`"
+                :value="c.id"
+              />
+            </el-select>
           </el-form-item>
 
           <el-form-item label="颜色">
@@ -323,7 +401,7 @@
     </el-drawer>
 
     <!-- 结算弹窗 -->
-    <el-dialog v-model="checkoutVisible" title="订单结算收款" width="520px" :close-on-click-modal="false">
+    <el-dialog v-model="checkoutVisible" title="订单结算收款" width="560px" :close-on-click-modal="false">
       <div class="checkout-box">
         <div class="checkout-payable">
           应收金额：<strong>{{ formatMoney(pricingResult.payableAmount) }}</strong>
@@ -332,6 +410,9 @@
         <el-form label-position="top" size="large">
           <el-form-item label="付款方式">
             <el-radio-group v-model="payMethod">
+              <el-radio-button v-if="selectedMember" value="balance">
+                会员余额 ({{ formatMoney(selectedMember.totalBalance) }})
+              </el-radio-button>
               <el-radio-button value="cash">现金</el-radio-button>
               <el-radio-button value="wechat">微信记账</el-radio-button>
               <el-radio-button value="alipay">支付宝记账</el-radio-button>
@@ -340,6 +421,38 @@
               </el-radio-button>
             </el-radio-group>
           </el-form-item>
+
+          <template v-if="payMethod === 'balance' && selectedMember">
+            <el-alert
+              v-if="selectedMember.totalBalance >= pricingResult.payableAmount"
+              type="success"
+              :closable="false"
+              :title="`将从会员余额扣除 ${formatMoney(pricingResult.payableAmount)}，预计剩余 ${formatMoney(selectedMember.totalBalance - pricingResult.payableAmount)}`"
+            />
+            <div v-else class="mixed-pay-box">
+              <el-alert
+                type="warning"
+                :closable="false"
+                class="mb-12"
+                :title="`会员余额不足，自动启用混合支付：余额扣 ${formatMoney(selectedMember.totalBalance)} + 补差 ${formatMoney(mixedSupplementFen)}`"
+              />
+              <el-form-item label="差额补付方式">
+                <el-radio-group v-model="supplementPayMethod">
+                  <el-radio-button value="cash">现金</el-radio-button>
+                  <el-radio-button value="wechat">微信记账</el-radio-button>
+                  <el-radio-button value="alipay">支付宝记账</el-radio-button>
+                </el-radio-group>
+              </el-form-item>
+              <template v-if="supplementPayMethod === 'cash'">
+                <el-form-item label="实收补差现金（元）">
+                  <el-input v-model="cashReceivedYuan" size="large" @keyup.enter="confirmCheckout" />
+                </el-form-item>
+                <div class="change-display">
+                  应找零：<strong>{{ formatMoney(cashChangeFen) }}</strong>
+                </div>
+              </template>
+            </div>
+          </template>
 
           <template v-if="payMethod === 'cash'">
             <el-form-item label="实收现金（元）">
@@ -401,7 +514,7 @@
 import { computed, onMounted, ref, watch } from 'vue';
 import dayjs from 'dayjs';
 import { ElMessage } from 'element-plus';
-import { catalogApi, heldApi, orderApi } from '@renderer/api';
+import { catalogApi, heldApi, memberApi, orderApi } from '@renderer/api';
 import { useAuthStore } from '@renderer/stores/auth';
 import { useHotkeys } from '@renderer/composables/useHotkeys';
 import { playTone } from '@renderer/composables/useSound';
@@ -409,10 +522,11 @@ import CameraCapture from '@renderer/components/CameraCapture.vue';
 import AuthorizeDialog from '@renderer/components/AuthorizeDialog.vue';
 import { fenToYuan, formatMoney, yuanToFen } from '@shared/money';
 import { calculateOrderPricing, type PriceMode, type PricingAddonInput } from '@shared/pricing';
+import { matchCardsForItems, type MemberDetailVO, type MemberVO } from '@shared/member';
 import { PERMISSIONS, type Permission } from '@shared/permissions';
 import type { AddonServiceVO, CategoryVO, FullCatalogVO } from '@shared/catalog';
 import type { AuthorizeResultVO } from '@shared/ipc';
-import type { HeldOrderVO, ItemAccessoryInput } from '@shared/order';
+import type { HeldOrderVO, ItemAccessoryInput, PayMethod } from '@shared/order';
 
 interface DraftItem {
   uid: string;
@@ -433,6 +547,7 @@ interface DraftItem {
   accessories: ItemAccessoryInput[];
   photoPaths: string[];
   isUrgent: boolean;
+  memberCardId: number | null;
   remark: string;
 }
 
@@ -445,6 +560,8 @@ const activeGroupId = ref<number>(0); // 0=常用置顶
 const searchKeyword = ref('');
 const customerPhone = ref('');
 const customerName = ref('');
+const selectedMember = ref<MemberDetailVO | null>(null);
+const usePointsRedeem = ref(false);
 const draftItems = ref<DraftItem[]>([]);
 const selectedUid = ref<string | null>(null);
 const orderDiscountYuan = ref('');
@@ -460,7 +577,8 @@ const areaLength = ref(2);
 const areaWidth = ref(2);
 
 const checkoutVisible = ref(false);
-const payMethod = ref<'cash' | 'wechat' | 'alipay' | 'credit'>('cash');
+const payMethod = ref<'balance' | 'cash' | 'wechat' | 'alipay' | 'credit'>('cash');
+const supplementPayMethod = ref<'cash' | 'wechat' | 'alipay'>('cash');
 const cashReceivedYuan = ref('0.00');
 const submittingOrder = ref(false);
 
@@ -489,6 +607,39 @@ const visibleCategories = computed(() => {
   return catalog.value.categories.filter((c) => c.groupId === activeGroupId.value);
 });
 
+const isFullPhone = computed(() => /^1\d{10}$/.test(customerPhone.value.trim()));
+
+const activeMemberCards = computed(() => {
+  if (!selectedMember.value) return [];
+  const today = dayjs().format('YYYY-MM-DD');
+  return selectedMember.value.cards.filter(
+    (c) => c.status === 'active' && c.remainingTimes > 0 && (!c.expiresAt || c.expiresAt >= today)
+  );
+});
+
+const eligibleCardsForEditing = computed(() => {
+  if (!editingItem.value) return [];
+  const it = editingItem.value;
+  return activeMemberCards.value.filter(
+    (c) =>
+      c.applicableRules.length === 0 ||
+      c.applicableRules.some(
+        (r) => r.categoryId === it.categoryId && (!r.serviceTypeId || r.serviceTypeId === it.serviceTypeId)
+      )
+  );
+});
+
+const maxPointsRedeemYuan = computed(() => {
+  if (!selectedMember.value || !authStore.settings.pointsEnabled) return 0;
+  const rate = authStore.settings.pointsPerYuanRedeem || 100;
+  return Math.floor(selectedMember.value.points / rate);
+});
+
+const pointsDeductFen = computed(() => {
+  if (!usePointsRedeem.value || !selectedMember.value || maxPointsRedeemYuan.value <= 0) return 0;
+  return maxPointsRedeemYuan.value * 100;
+});
+
 const orderDiscountFen = computed(() => {
   const raw = orderDiscountYuan.value.trim();
   if (!raw) return 0;
@@ -501,22 +652,44 @@ const orderDiscountFen = computed(() => {
 
 const pricingResult = computed(() =>
   calculateOrderPricing({
-    items: draftItems.value.map((i) => ({
-      unitPrice: i.unitPrice,
-      priceMode: i.priceMode,
-      quantityX100: i.quantityX100,
-      addons: i.addons,
-      allowDiscount: i.allowDiscount
-    })),
+    items: draftItems.value.map((i) => {
+      const priceRow = catalog.value?.prices.find(
+        (p) => p.categoryId === i.categoryId && p.serviceTypeId === i.serviceTypeId
+      );
+      return {
+        unitPrice: i.unitPrice,
+        priceMode: i.priceMode,
+        quantityX100: i.quantityX100,
+        addons: i.addons,
+        allowDiscount: i.allowDiscount,
+        memberPrice: priceRow?.memberPrice ?? null,
+        useMemberCard: Boolean(i.memberCardId)
+      };
+    }),
+    isMember: Boolean(selectedMember.value),
+    memberDiscountPermille: selectedMember.value?.discountRate ?? 1000,
     orderDiscountFen: orderDiscountFen.value,
+    pointsDeductFen: pointsDeductFen.value,
     roundOffRule: authStore.settings.roundOffRule
   })
 );
 
+const mixedSupplementFen = computed(() => {
+  if (!selectedMember.value) return pricingResult.value.payableAmount;
+  return Math.max(0, pricingResult.value.payableAmount - selectedMember.value.totalBalance);
+});
+
+const cashTargetFen = computed(() => {
+  if (payMethod.value === 'balance' && supplementPayMethod.value === 'cash') {
+    return mixedSupplementFen.value;
+  }
+  return pricingResult.value.payableAmount;
+});
+
 const cashChangeFen = computed(() => {
   try {
     const received = yuanToFen(cashReceivedYuan.value || '0');
-    return Math.max(0, received - pricingResult.value.payableAmount);
+    return Math.max(0, received - cashTargetFen.value);
   } catch {
     return 0;
   }
@@ -600,6 +773,7 @@ function addItemByCategory(cat: CategoryVO): void {
     accessories: [],
     photoPaths: [],
     isUrgent: false,
+    memberCardId: null,
     remark: ''
   };
   draftItems.value.push(item);
@@ -635,10 +809,85 @@ function clearDraft(): void {
   draftItems.value = [];
   customerName.value = '';
   customerPhone.value = '';
+  selectedMember.value = null;
+  usePointsRedeem.value = false;
   orderDiscountYuan.value = '';
   currentHeldId.value = null;
   priceAuthToken.value = undefined;
   discountAuthToken.value = undefined;
+}
+
+async function queryMemberSuggestions(
+  queryString: string,
+  cb: (list: MemberVO[]) => void
+): Promise<void> {
+  const kw = queryString.trim();
+  if (kw.length < 4) {
+    cb([]);
+    return;
+  }
+  const rows = await memberApi.searchQuick(kw, 8, { silent: true });
+  cb(rows ?? []);
+}
+
+async function onSelectMemberSuggestion(item: Record<string, unknown>): Promise<void> {
+  const m = item as unknown as MemberVO;
+  const detail = await memberApi.detail(m.id);
+  if (detail) {
+    selectedMember.value = detail;
+    customerPhone.value = detail.phone;
+    customerName.value = detail.name;
+    usePointsRedeem.value = false;
+  }
+}
+
+function clearSelectedMember(): void {
+  selectedMember.value = null;
+  usePointsRedeem.value = false;
+  for (const it of draftItems.value) {
+    it.memberCardId = null;
+  }
+}
+
+async function quickCreateMember(): Promise<void> {
+  const phone = customerPhone.value.trim();
+  const name = customerName.value.trim() || `会员${phone.slice(-4)}`;
+  const created = await memberApi.create({ phone, name });
+  if (created) {
+    const detail = await memberApi.detail(created.id);
+    if (detail) {
+      selectedMember.value = detail;
+      customerName.value = detail.name;
+      ElMessage.success(`已为 ${detail.name} 创建会员档案`);
+    }
+  }
+}
+
+function autoMatchMemberCards(): void {
+  if (!selectedMember.value) return;
+  const matched = matchCardsForItems(
+    draftItems.value.map((i) => ({
+      uid: i.uid,
+      categoryId: i.categoryId,
+      serviceTypeId: i.serviceTypeId
+    })),
+    activeMemberCards.value,
+    dayjs().format('YYYY-MM-DD')
+  );
+  let hitCount = 0;
+  for (const it of draftItems.value) {
+    if (matched[it.uid]) {
+      it.memberCardId = matched[it.uid].cardId;
+      hitCount += 1;
+    } else {
+      it.memberCardId = null;
+    }
+  }
+  if (hitCount > 0) {
+    ElMessage.success(`已智能匹配 ${hitCount} 件衣物使用次卡抵扣`);
+  } else {
+    ElMessage.info('当前衣物暂无可匹配的次卡');
+  }
 }
 
 function openItemDrawer(item: DraftItem): void {
@@ -740,16 +989,56 @@ function onAuthorized(res: AuthorizeResultVO): void {
 
 function openCheckoutDialog(): void {
   if (draftItems.value.length === 0) return;
-  payMethod.value = 'cash';
-  cashReceivedYuan.value = fenToYuan(pricingResult.value.payableAmount);
+  if (selectedMember.value && selectedMember.value.totalBalance > 0) {
+    payMethod.value = 'balance';
+    supplementPayMethod.value = 'cash';
+    cashReceivedYuan.value = fenToYuan(mixedSupplementFen.value);
+  } else {
+    payMethod.value = 'cash';
+    cashReceivedYuan.value = fenToYuan(pricingResult.value.payableAmount);
+  }
   checkoutVisible.value = true;
 }
 
 async function confirmCheckout(): Promise<void> {
   const payable = pricingResult.value.payableAmount;
-  let payments: Array<{ payMethod: 'cash' | 'wechat' | 'alipay'; amount: number }> = [];
+  let payments: Array<{ payMethod: PayMethod; amount: number }> = [];
 
-  if (payMethod.value === 'cash') {
+  if (payMethod.value === 'balance') {
+    if (!selectedMember.value) {
+      ElMessage.warning('请先关联会员');
+      return;
+    }
+    if (payable > 0) {
+      const bal = selectedMember.value.totalBalance;
+      if (bal <= 0) {
+        ElMessage.warning('会员余额为 0，请改用其他支付方式');
+        return;
+      }
+      if (bal >= payable) {
+        payments = [{ payMethod: 'balance', amount: payable }];
+      } else {
+        const supplement = payable - bal;
+        if (supplementPayMethod.value === 'cash') {
+          let receivedFen = 0;
+          try {
+            receivedFen = yuanToFen(cashReceivedYuan.value || '0');
+          } catch {
+            ElMessage.warning('请输入正确的实收补差现金金额');
+            return;
+          }
+          if (receivedFen < supplement) {
+            ElMessage.warning('实收现金不足补差金额');
+            return;
+          }
+        }
+        payments = [
+          { payMethod: 'balance', amount: bal },
+          { payMethod: supplementPayMethod.value, amount: supplement }
+        ];
+      }
+    }
+  } else if (payMethod.value === 'cash') {
     let receivedFen = 0;
     try {
       receivedFen = yuanToFen(cashReceivedYuan.value || '0');
@@ -776,10 +1065,12 @@ async function confirmCheckout(): Promise<void> {
   submittingOrder.value = true;
   try {
     const res = await orderApi.create({
+      memberId: selectedMember.value?.id ?? null,
       customerName: customerName.value || '散客',
       customerPhone: customerPhone.value,
       expectedPickupDate: expectedPickupDate.value,
       orderDiscountFen: orderDiscountFen.value,
+      pointsDeductFen: pointsDeductFen.value,
       roundOffRule: authStore.settings.roundOffRule,
       expectedPayableAmount: payable,
       heldOrderId: currentHeldId.value,
@@ -799,6 +1090,7 @@ async function confirmCheckout(): Promise<void> {
         accessories: i.accessories,
         photoPaths: i.photoPaths,
         isUrgent: i.isUrgent,
+        memberCardId: i.memberCardId,
         remark: i.remark || null
       })),
       payments
@@ -1124,5 +1416,43 @@ onMounted(async () => {
 .change-display {
   font-size: 18px;
   color: #16a34a;
+}
+.member-opt {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+.member-opt-sub {
+  font-size: 12px;
+  color: #64748b;
+}
+.member-banner {
+  margin-top: 10px;
+  padding: 8px 12px;
+  border-radius: 8px;
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.member-banner-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  font-size: 13px;
+}
+.member-banner-actions {
+  display: flex;
+  gap: 6px;
+}
+.mixed-pay-box {
+  margin-top: 8px;
+}
+.mb-12 {
+  margin-bottom: 12px;
 }
 </style>

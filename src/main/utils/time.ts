@@ -10,3 +10,7 @@ export function nowDateTime(): string {
 export function formatDateTime(date: Date | number | string): string {
   return dayjs(date).format('YYYY-MM-DD HH:mm:ss');
 }
+
+export function todayDateStr(): string {
+  return dayjs().format('YYYY-MM-DD');
+}

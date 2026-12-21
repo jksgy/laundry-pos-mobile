@@ -158,6 +158,18 @@ function renderReceiptHtml(data: ReceiptPrintData, config: PrinterConfig): strin
   <div class="row bold"><span>应收金额</span><span>${formatMoney(data.payableAmount)}</span></div>
   <div class="row bold"><span>本次实付</span><span>${formatMoney(data.paidAmount)}</span></div>
   <div>支付方式: ${escapeHtml(data.paySummary)}</div>
+  ${
+    data.memberBalanceAfter !== undefined && data.memberBalanceAfter !== null
+      ? `<div>会员剩余余额: ${formatMoney(data.memberBalanceAfter)}</div>`
+      : ''
+  }
+  ${
+    data.memberCardSummaries && data.memberCardSummaries.length > 0
+      ? data.memberCardSummaries
+          .map((s) => `<div>次卡余次: ${escapeHtml(s)}</div>`)
+          .join('')
+      : ''
+  }
   <div class="line"></div>
   <div class="barcode">*${escapeHtml(data.orderNo)}*</div>
   ${data.shopPhone ? `<div class="center">电话: ${escapeHtml(data.shopPhone)}</div>` : ''}
