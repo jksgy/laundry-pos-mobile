@@ -401,7 +401,7 @@
     </el-drawer>
 
     <!-- 结算弹窗 -->
-    <el-dialog v-model="checkoutVisible" title="订单结算收款" width="560px" :close-on-click-modal="false">
+    <el-dialog v-model="checkoutVisible" title="订单结算收款" width="600px" :close-on-click-modal="false">
       <div class="checkout-box">
         <div class="checkout-payable">
           应收金额：<strong>{{ formatMoney(pricingResult.payableAmount) }}</strong>
@@ -416,11 +416,59 @@
               <el-radio-button value="cash">现金</el-radio-button>
               <el-radio-button value="wechat">微信记账</el-radio-button>
               <el-radio-button value="alipay">支付宝记账</el-radio-button>
+              <el-radio-button value="mixed">混合支付</el-radio-button>
               <el-radio-button v-if="authStore.settings.allowCreditOrder" value="credit">
                 取衣时付
               </el-radio-button>
             </el-radio-group>
           </el-form-item>
+
+          <!-- 显式多渠道自由组合：混合支付 -->
+          <div v-if="payMethod === 'mixed'" class="mixed-manual-box">
+            <div v-if="selectedMember" class="mixed-row">
+              <span class="mixed-label">
+                会员余额
+                <small class="sub-muted">（可用 {{ formatMoney(selectedMember.totalBalance) }}）</small>
+              </span>
+              <el-input-number
+                v-model="mixedForm.balanceYuan"
+                :min="0"
+                :max="Number((Math.min(selectedMember.totalBalance, pricingResult.payableAmount) / 100).toFixed(2))"
+                :precision="2"
+                :step="10"
+              />
+              <el-button size="small" plain @click="fillMixedBalanceAll">全扣余额</el-button>
+            </div>
+
+            <div class="mixed-row">
+              <span class="mixed-label">现金（元）</span>
+              <el-input-number v-model="mixedForm.cashYuan" :min="0" :precision="2" :step="10" />
+              <el-button size="small" plain @click="fillMixedRemaining('cash')">余款全付</el-button>
+            </div>
+
+            <div class="mixed-row">
+              <span class="mixed-label">微信记账（元）</span>
+              <el-input-number v-model="mixedForm.wechatYuan" :min="0" :precision="2" :step="10" />
+              <el-button size="small" plain @click="fillMixedRemaining('wechat')">余款全付</el-button>
+            </div>
+
+            <div class="mixed-row">
+              <span class="mixed-label">支付宝记账（元）</span>
+              <el-input-number v-model="mixedForm.alipayYuan" :min="0" :precision="2" :step="10" />
+              <el-button size="small" plain @click="fillMixedRemaining('alipay')">余款全付</el-button>
+            </div>
+
+            <div class="mixed-summary" :class="mixedRemainingFen === 0 ? 'ok' : 'warn'">
+              <span>已分配：<strong>{{ formatMoney(mixedAllocatedFen) }}</strong></span>
+              <span v-if="mixedRemainingFen > 0">
+                还差 <strong>{{ formatMoney(mixedRemainingFen) }}</strong>
+              </span>
+              <span v-else-if="mixedRemainingFen < 0">
+                超出应收 <strong>{{ formatMoney(-mixedRemainingFen) }}</strong>
+              </span>
+              <span v-else>金额已齐平，可确认收款</span>
+            </div>
+          </div>
 
           <template v-if="payMethod === 'balance' && selectedMember">
             <el-alert
@@ -577,9 +625,15 @@ const areaLength = ref(2);
 const areaWidth = ref(2);
 
 const checkoutVisible = ref(false);
-const payMethod = ref<'balance' | 'cash' | 'wechat' | 'alipay' | 'credit'>('cash');
+const payMethod = ref<'balance' | 'cash' | 'wechat' | 'alipay' | 'mixed' | 'credit'>('cash');
 const supplementPayMethod = ref<'cash' | 'wechat' | 'alipay'>('cash');
 const cashReceivedYuan = ref('0.00');
+const mixedForm = ref({
+  balanceYuan: 0,
+  cashYuan: 0,
+  wechatYuan: 0,
+  alipayYuan: 0
+});
 const submittingOrder = ref(false);
 
 const authDialogVisible = ref(false);
@@ -678,6 +732,59 @@ const mixedSupplementFen = computed(() => {
   if (!selectedMember.value) return pricingResult.value.payableAmount;
   return Math.max(0, pricingResult.value.payableAmount - selectedMember.value.totalBalance);
 });
+
+const mixedAllocatedFen = computed(() => {
+  const b = selectedMember.value ? yuanToFen(mixedForm.value.balanceYuan || 0) : 0;
+  const c = yuanToFen(mixedForm.value.cashYuan || 0);
+  const w = yuanToFen(mixedForm.value.wechatYuan || 0);
+  const a = yuanToFen(mixedForm.value.alipayYuan || 0);
+  return b + c + w + a;
+});
+
+const mixedRemainingFen = computed(
+  () => pricingResult.value.payableAmount - mixedAllocatedFen.value
+);
+
+function resetMixedForm(): void {
+  const payable = pricingResult.value.payableAmount;
+  if (selectedMember.value && selectedMember.value.totalBalance > 0) {
+    const balUse = Math.min(selectedMember.value.totalBalance, payable);
+    const rest = Math.max(0, payable - balUse);
+    mixedForm.value = {
+      balanceYuan: Number((balUse / 100).toFixed(2)),
+      cashYuan: Number((rest / 100).toFixed(2)),
+      wechatYuan: 0,
+      alipayYuan: 0
+    };
+  } else {
+    mixedForm.value = {
+      balanceYuan: 0,
+      cashYuan: Number((payable / 100).toFixed(2)),
+      wechatYuan: 0,
+      alipayYuan: 0
+    };
+  }
+}
+
+function fillMixedBalanceAll(): void {
+  if (!selectedMember.value) return;
+  const maxBal = Math.min(selectedMember.value.totalBalance, pricingResult.value.payableAmount);
+  mixedForm.value.balanceYuan = Number((maxBal / 100).toFixed(2));
+}
+
+function fillMixedRemaining(channel: 'cash' | 'wechat' | 'alipay'): void {
+  const currentFieldFen =
+    channel === 'cash'
+      ? yuanToFen(mixedForm.value.cashYuan || 0)
+      : channel === 'wechat'
+        ? yuanToFen(mixedForm.value.wechatYuan || 0)
+        : yuanToFen(mixedForm.value.alipayYuan || 0);
+  const target = Math.max(0, mixedRemainingFen.value + currentFieldFen);
+  const targetYuan = Number((target / 100).toFixed(2));
+  if (channel === 'cash') mixedForm.value.cashYuan = targetYuan;
+  else if (channel === 'wechat') mixedForm.value.wechatYuan = targetYuan;
+  else mixedForm.value.alipayYuan = targetYuan;
+}
 
 const cashTargetFen = computed(() => {
   if (payMethod.value === 'balance' && supplementPayMethod.value === 'cash') {
@@ -989,6 +1096,7 @@ function onAuthorized(res: AuthorizeResultVO): void {
 
 function openCheckoutDialog(): void {
   if (draftItems.value.length === 0) return;
+  resetMixedForm();
   if (selectedMember.value && selectedMember.value.totalBalance > 0) {
     payMethod.value = 'balance';
     supplementPayMethod.value = 'cash';
@@ -1004,7 +1112,28 @@ async function confirmCheckout(): Promise<void> {
   const payable = pricingResult.value.payableAmount;
   let payments: Array<{ payMethod: PayMethod; amount: number }> = [];
 
-  if (payMethod.value === 'balance') {
+  if (payMethod.value === 'mixed') {
+    const balFen = selectedMember.value ? yuanToFen(mixedForm.value.balanceYuan || 0) : 0;
+    const cashFen = yuanToFen(mixedForm.value.cashYuan || 0);
+    const wechatFen = yuanToFen(mixedForm.value.wechatYuan || 0);
+    const alipayFen = yuanToFen(mixedForm.value.alipayYuan || 0);
+
+    if (selectedMember.value && balFen > selectedMember.value.totalBalance) {
+      ElMessage.warning('会员余额扣除金额不能超过当前可用余额');
+      return;
+    }
+    const sum = balFen + cashFen + wechatFen + alipayFen;
+    if (sum !== payable) {
+      ElMessage.warning(
+        `混合支付各渠道合计（${formatMoney(sum)}）必须等于应收金额（${formatMoney(payable)}）`
+      );
+      return;
+    }
+    if (balFen > 0) payments.push({ payMethod: 'balance', amount: balFen });
+    if (cashFen > 0) payments.push({ payMethod: 'cash', amount: cashFen });
+    if (wechatFen > 0) payments.push({ payMethod: 'wechat', amount: wechatFen });
+    if (alipayFen > 0) payments.push({ payMethod: 'alipay', amount: alipayFen });
+  } else if (payMethod.value === 'balance') {
     if (!selectedMember.value) {
       ElMessage.warning('请先关联会员');
       return;
@@ -1451,6 +1580,45 @@ onMounted(async () => {
 }
 .mixed-pay-box {
   margin-top: 8px;
+}
+.mixed-manual-box {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  margin-bottom: 8px;
+}
+.mixed-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.mixed-label {
+  min-width: 175px;
+  font-size: 14px;
+  font-weight: 500;
+}
+.sub-muted {
+  color: #64748b;
+  font-weight: 400;
+}
+.mixed-summary {
+  margin-top: 4px;
+  padding-top: 8px;
+  border-top: 1px dashed #cbd5e1;
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+}
+.mixed-summary.ok {
+  color: #16a34a;
+}
+.mixed-summary.warn {
+  color: #dc2626;
 }
 .mb-12 {
   margin-bottom: 12px;
