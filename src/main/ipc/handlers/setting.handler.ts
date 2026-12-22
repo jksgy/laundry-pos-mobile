@@ -11,11 +11,16 @@ export function registerSettingHandlers(): void {
 
   registerHandler<UpdateSettingDTO, AppSettings>(
     IPC_CHANNELS.SETTING_UPDATE,
-    (dto, ctx) =>
-      settingService.update(dto.patch, {
+    (dto, ctx) => {
+      const updated = settingService.update(dto.patch, {
         staffId: ctx.currentStaff?.id,
         authorizerId: ctx.authorizerId
-      }),
+      });
+      if (dto.patch.autoLaunchOnBoot !== undefined && app.isPackaged) {
+        app.setLoginItemSettings({ openAtLogin: Boolean(dto.patch.autoLaunchOnBoot) });
+      }
+      return updated;
+    },
     { permission: PERMISSIONS.SETTING_MANAGE }
   );
 

@@ -1,6 +1,15 @@
 <template>
   <div class="home-page">
     <el-alert
+      v-if="clockSkewWarning"
+      type="error"
+      show-icon
+      :closable="false"
+      class="home-alert"
+      :title="clockSkewWarning"
+    />
+
+    <el-alert
       v-if="backupInfo?.isOverdueWarning"
       type="error"
       show-icon
@@ -139,7 +148,7 @@ import { nextTick, onMounted, onUnmounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 import * as echarts from 'echarts';
 import { useAuthStore } from '@renderer/stores/auth';
-import { backupApi, homeApi, reportApi } from '@renderer/api';
+import { authApi, backupApi, homeApi, reportApi } from '@renderer/api';
 import { formatMoney } from '@shared/money';
 import type { BackupListVO } from '@shared/ipc';
 import type { HomeReminderItemVO, HomeRemindersVO } from '@shared/ops';
@@ -148,6 +157,7 @@ import type { DashboardVO } from '@shared/report';
 const authStore = useAuthStore();
 const router = useRouter();
 const backupInfo = ref<BackupListVO | null>(null);
+const clockSkewWarning = ref<string | null>(null);
 const reminders = ref<HomeRemindersVO | null>(null);
 const dashboard = ref<DashboardVO | null>(null);
 
@@ -223,11 +233,13 @@ function handleResize(): void {
 }
 
 onMounted(async () => {
-  const [bk, rem, dash] = await Promise.all([
+  const [boot, bk, rem, dash] = await Promise.all([
+    authApi.bootstrapStatus({ silent: true }).catch(() => null),
     backupApi.list({ silent: true }).catch(() => null),
     homeApi.reminders({ silent: true }).catch(() => null),
     reportApi.dashboard({ silent: true }).catch(() => null)
   ]);
+  clockSkewWarning.value = boot?.clockSkewWarning ?? null;
   backupInfo.value = bk;
   reminders.value = rem;
   dashboard.value = dash;

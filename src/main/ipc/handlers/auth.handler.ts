@@ -2,6 +2,7 @@ import { registerHandler } from '@main/ipc/registry';
 import { authService } from '@main/services/auth.service';
 import { staffService } from '@main/services/staff.service';
 import { settingService } from '@main/services/setting.service';
+import { detectSystemClockRollback } from '@main/services/health.service';
 import {
   IPC_CHANNELS,
   type AuthorizeDTO,
@@ -30,7 +31,8 @@ export function registerAuthAndStaffHandlers(getHealth: () => BootstrapHealthInf
         initialized,
         shopName,
         dbHealthy: health.dbHealthy,
-        dbIntegrityMessages: health.dbIntegrityMessages
+        dbIntegrityMessages: health.dbIntegrityMessages,
+        clockSkewWarning: detectSystemClockRollback()
       };
     },
     { public: true }

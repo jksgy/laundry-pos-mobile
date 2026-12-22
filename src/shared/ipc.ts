@@ -102,6 +102,7 @@ export interface BootstrapStatusVO {
   shopName: string;
   dbHealthy: boolean;
   dbIntegrityMessages: string[];
+  clockSkewWarning?: string | null;
 }
 
 export interface InitSetupDTO {

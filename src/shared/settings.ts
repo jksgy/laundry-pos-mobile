@@ -25,6 +25,7 @@ export interface AppSettings {
   storageFeeCapFen: number;
   rewashAllowedDays: number;
   consumablesEnabled: boolean;
+  autoLaunchOnBoot: boolean;
 }
 
 export interface SettingMeta<K extends keyof AppSettings = keyof AppSettings> {
@@ -160,6 +161,12 @@ export const SETTING_DEFINITIONS: { [K in keyof AppSettings]: SettingMeta<K> } =
     defaultValue: false,
     label: '启用耗材库存管理',
     description: '开启后左侧导航将显示耗材库存管理模块与低库存预警'
+  },
+  autoLaunchOnBoot: {
+    key: 'autoLaunchOnBoot',
+    defaultValue: false,
+    label: '开机自动启动',
+    description: 'Windows 开机登录后自动启动洗衣店收银系统'
   }
 };
 
@@ -185,6 +192,7 @@ export function getDefaultSettings(): AppSettings {
     storageFeeUnitFen: SETTING_DEFINITIONS.storageFeeUnitFen.defaultValue,
     storageFeeCapFen: SETTING_DEFINITIONS.storageFeeCapFen.defaultValue,
     rewashAllowedDays: SETTING_DEFINITIONS.rewashAllowedDays.defaultValue,
-    consumablesEnabled: SETTING_DEFINITIONS.consumablesEnabled.defaultValue
+    consumablesEnabled: SETTING_DEFINITIONS.consumablesEnabled.defaultValue,
+    autoLaunchOnBoot: SETTING_DEFINITIONS.autoLaunchOnBoot.defaultValue
   };
 }
