@@ -9,6 +9,8 @@ import PickupView from '@renderer/views/pickup/PickupView.vue';
 import ItemsView from '@renderer/views/items/ItemsView.vue';
 import OrdersView from '@renderer/views/orders/OrdersView.vue';
 import MembersView from '@renderer/views/members/MembersView.vue';
+import ExpensesView from '@renderer/views/expenses/ExpensesView.vue';
+import LogsView from '@renderer/views/logs/LogsView.vue';
 import SettingsView from '@renderer/views/settings/SettingsView.vue';
 import StagePlaceholder from '@renderer/components/StagePlaceholder.vue';
 
@@ -26,6 +28,8 @@ const routes: RouteRecordRaw[] = [
       { path: 'items', name: 'items', component: ItemsView },
       { path: 'orders', name: 'orders', component: OrdersView },
       { path: 'members', name: 'members', component: MembersView },
+      { path: 'expenses', name: 'expenses', component: ExpensesView },
+      { path: 'logs', name: 'logs', component: LogsView },
       {
         path: 'reports',
         name: 'reports',

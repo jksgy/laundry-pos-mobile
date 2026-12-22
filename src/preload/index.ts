@@ -84,6 +84,21 @@ import type {
   TransitionItemsDTO,
   TransitionResultItem
 } from '@shared/ops';
+import type {
+  AddOrderItemDTO,
+  CloseShiftDTO,
+  CreateExpenseDTO,
+  ExpenseListResultVO,
+  ExpenseQuery,
+  ExpenseVO,
+  OpenShiftDTO,
+  RefundItemDTO,
+  RefundOrderDTO,
+  RefundResultVO,
+  ShiftQuery,
+  ShiftVO,
+  VoidOrderDTO
+} from '@shared/finance';
 
 function invoke<T>(channel: string, payload?: unknown): Promise<Result<T>> {
   return ipcRenderer.invoke(channel, payload) as Promise<Result<T>>;
@@ -180,7 +195,17 @@ export const api = {
     list: (query: OrderQuery): Promise<Result<PageResult<OrderSummaryVO>>> =>
       invoke(IPC_CHANNELS.ORDER_LIST, query),
     detail: (params: { id?: number; orderNo?: string }): Promise<Result<OrderDetailVO>> =>
-      invoke(IPC_CHANNELS.ORDER_DETAIL, params)
+      invoke(IPC_CHANNELS.ORDER_DETAIL, params),
+    refund: (dto: RefundOrderDTO): Promise<Result<RefundResultVO>> =>
+      invoke(IPC_CHANNELS.ORDER_REFUND, dto),
+    voidOrder: (dto: VoidOrderDTO): Promise<Result<RefundResultVO>> =>
+      invoke(IPC_CHANNELS.ORDER_VOID, dto),
+    refundItem: (dto: RefundItemDTO): Promise<Result<RefundResultVO>> =>
+      invoke(IPC_CHANNELS.ORDER_REFUND_ITEM, dto),
+    addItem: (dto: AddOrderItemDTO): Promise<Result<OrderDetailVO>> =>
+      invoke(IPC_CHANNELS.ORDER_ADD_ITEM, dto),
+    exportExcel: (query: OrderQuery): Promise<Result<{ filePath: string } | null>> =>
+      invoke(IPC_CHANNELS.ORDER_EXPORT_EXCEL, query)
   },
   printer: {
     list: (): Promise<Result<SystemPrinterInfo[]>> => invoke(IPC_CHANNELS.PRINTER_LIST),
@@ -280,6 +305,19 @@ export const api = {
   },
   home: {
     reminders: (): Promise<Result<HomeRemindersVO>> => invoke(IPC_CHANNELS.HOME_REMINDERS)
+  },
+  shift: {
+    current: (): Promise<Result<ShiftVO | null>> => invoke(IPC_CHANNELS.SHIFT_CURRENT),
+    open: (dto: OpenShiftDTO): Promise<Result<ShiftVO>> => invoke(IPC_CHANNELS.SHIFT_OPEN, dto),
+    close: (dto: CloseShiftDTO): Promise<Result<ShiftVO>> => invoke(IPC_CHANNELS.SHIFT_CLOSE, dto),
+    list: (query: ShiftQuery): Promise<Result<PageResult<ShiftVO>>> =>
+      invoke(IPC_CHANNELS.SHIFT_LIST, query)
+  },
+  expense: {
+    create: (dto: CreateExpenseDTO): Promise<Result<ExpenseVO>> =>
+      invoke(IPC_CHANNELS.EXPENSE_CREATE, dto),
+    list: (query: ExpenseQuery): Promise<Result<ExpenseListResultVO>> =>
+      invoke(IPC_CHANNELS.EXPENSE_LIST, query)
   }
 };
 

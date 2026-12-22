@@ -317,7 +317,20 @@ export const IPC_CHANNELS = {
   ITEM_EXCEPTION: 'item:exception',
   PICKUP_SEARCH: 'pickup:search',
   PICKUP_EXECUTE: 'pickup:execute',
-  HOME_REMINDERS: 'home:reminders'
+  HOME_REMINDERS: 'home:reminders',
+
+  // 阶段 5：订单退款、作废、修改、导出、交班、支出
+  ORDER_REFUND: 'order:refund',
+  ORDER_VOID: 'order:void',
+  ORDER_REFUND_ITEM: 'order:refundItem',
+  ORDER_ADD_ITEM: 'order:addItem',
+  ORDER_EXPORT_EXCEL: 'order:exportExcel',
+  SHIFT_CURRENT: 'shift:current',
+  SHIFT_OPEN: 'shift:open',
+  SHIFT_CLOSE: 'shift:close',
+  SHIFT_LIST: 'shift:list',
+  EXPENSE_CREATE: 'expense:create',
+  EXPENSE_LIST: 'expense:list'
 } as const;
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS];

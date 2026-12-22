@@ -1,3 +1,4 @@
+import ExcelJS from 'exceljs';
 import { and, desc, eq, gte, inArray, like, lte, or, sql } from 'drizzle-orm';
 import { getDb, transaction } from '@main/db';
 import {
@@ -41,6 +42,7 @@ import { changePointsInTx, checkAndUpgradeLevelInTx } from './member.service';
 import { orderNoService } from './orderNo.service';
 import { operationLogService } from './operationLog.service';
 import { settingService } from './setting.service';
+import { shiftService } from './shift.service';
 
 interface OperatorCtx {
   staffId: number;
@@ -328,7 +330,8 @@ export const orderService = {
         }
       }
 
-      // 写入支付流水（支持会员余额支付与混合支付）
+      // 写入支付流水（支持会员余额支付与混合支付，自动绑定当班 shiftId）
+      const openShiftId = shiftService.getOpenShiftIdInTx(txDb, ctx.staffId);
       for (const p of validPayments) {
         let balancePrincipal = 0;
         let balanceGift = 0;
@@ -375,7 +378,7 @@ export const orderService = {
             balancePrincipal,
             balanceGift,
             staffId: ctx.staffId,
-            shiftId: null,
+            shiftId: openShiftId,
             remark: '收衣开单收款',
             createdAt: now
           })
@@ -477,6 +480,19 @@ export const orderService = {
     }
     if (query.isUrgent !== undefined) {
       conditions.push(eq(orders.isUrgent, query.isUrgent ? 1 : 0));
+    }
+    if (query.payMethod) {
+      const matchedOrderIds = db
+        .select({ orderId: payment.orderId })
+        .from(payment)
+        .where(and(eq(payment.payMethod, query.payMethod), eq(payment.direction, 'in')))
+        .all()
+        .map((r) => r.orderId)
+        .filter((id): id is number => id !== null);
+      if (matchedOrderIds.length === 0) {
+        return { items: [], total: 0, page, pageSize };
+      }
+      conditions.push(inArray(orders.id, Array.from(new Set(matchedOrderIds))));
     }
 
     const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
@@ -706,5 +722,43 @@ export const orderService = {
   deleteHeld(id: number): void {
     const db = getDb();
     db.delete(heldOrder).where(eq(heldOrder.id, id)).run();
+  },
+
+  async exportOrdersExcel(query: OrderQuery, filePath: string): Promise<void> {
+    const res = this.list({ ...query, page: 1, pageSize: 10000 });
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('订单列表');
+    ws.columns = [
+      { header: '订单号', key: 'orderNo', width: 16 },
+      { header: '顾客姓名', key: 'customerName', width: 12 },
+      { header: '手机号', key: 'customerPhone', width: 14 },
+      { header: '件数', key: 'totalCount', width: 8 },
+      { header: '原价(元)', key: 'original', width: 12 },
+      { header: '应收(元)', key: 'payable', width: 12 },
+      { header: '实付(元)', key: 'paid', width: 12 },
+      { header: '已退(元)', key: 'refunded', width: 12 },
+      { header: '支付状态', key: 'payStatus', width: 10 },
+      { header: '订单状态', key: 'orderStatus', width: 12 },
+      { header: '收银员', key: 'staffName', width: 10 },
+      { header: '开单时间', key: 'createdAt', width: 20 }
+    ];
+    ws.getRow(1).font = { bold: true };
+    for (const o of res.items) {
+      ws.addRow({
+        orderNo: o.orderNo,
+        customerName: o.customerName,
+        customerPhone: o.customerPhone,
+        totalCount: o.totalCount,
+        original: Number((o.originalAmount / 100).toFixed(2)),
+        payable: Number((o.payableAmount / 100).toFixed(2)),
+        paid: Number((o.paidAmount / 100).toFixed(2)),
+        refunded: Number((o.refundedAmount / 100).toFixed(2)),
+        payStatus: o.payStatus,
+        orderStatus: o.orderStatus,
+        staffName: o.staffName,
+        createdAt: o.createdAt
+      });
+    }
+    await wb.xlsx.writeFile(filePath);
   }
 };

@@ -44,6 +44,17 @@ import type {
   RewashItemDTO,
   TransitionItemsDTO
 } from '@shared/ops';
+import type {
+  AddOrderItemDTO,
+  CloseShiftDTO,
+  CreateExpenseDTO,
+  ExpenseQuery,
+  OpenShiftDTO,
+  RefundItemDTO,
+  RefundOrderDTO,
+  ShiftQuery,
+  VoidOrderDTO
+} from '@shared/finance';
 
 export const authApi = {
   bootstrapStatus: (opts?: CallOptions) => unwrapResult(window.api.auth.bootstrapStatus(), opts),
@@ -139,7 +150,17 @@ export const orderApi = {
   list: (query: OrderQuery, opts?: CallOptions) =>
     unwrapResult(window.api.order.list(toPlainPayload(query)), opts),
   detail: (params: { id?: number; orderNo?: string }, opts?: CallOptions) =>
-    unwrapResult(window.api.order.detail(toPlainPayload(params)), opts)
+    unwrapResult(window.api.order.detail(toPlainPayload(params)), opts),
+  refund: (dto: RefundOrderDTO, opts?: CallOptions) =>
+    unwrapResult(window.api.order.refund(toPlainPayload(dto)), opts),
+  voidOrder: (dto: VoidOrderDTO, opts?: CallOptions) =>
+    unwrapResult(window.api.order.voidOrder(toPlainPayload(dto)), opts),
+  refundItem: (dto: RefundItemDTO, opts?: CallOptions) =>
+    unwrapResult(window.api.order.refundItem(toPlainPayload(dto)), opts),
+  addItem: (dto: AddOrderItemDTO, opts?: CallOptions) =>
+    unwrapResult(window.api.order.addItem(toPlainPayload(dto)), opts),
+  exportExcel: (query: OrderQuery, opts?: CallOptions) =>
+    unwrapResult(window.api.order.exportExcel(toPlainPayload(query)), opts)
 };
 
 export const printerApi = {
@@ -236,4 +257,21 @@ export const pickupApi = {
 
 export const homeApi = {
   reminders: (opts?: CallOptions) => unwrapResult(window.api.home.reminders(), opts)
+};
+
+export const shiftApi = {
+  current: (opts?: CallOptions) => unwrapResult(window.api.shift.current(), opts),
+  open: (dto: OpenShiftDTO, opts?: CallOptions) =>
+    unwrapResult(window.api.shift.open(toPlainPayload(dto)), opts),
+  close: (dto: CloseShiftDTO, opts?: CallOptions) =>
+    unwrapResult(window.api.shift.close(toPlainPayload(dto)), opts),
+  list: (query: ShiftQuery, opts?: CallOptions) =>
+    unwrapResult(window.api.shift.list(toPlainPayload(query)), opts)
+};
+
+export const expenseApi = {
+  create: (dto: CreateExpenseDTO, opts?: CallOptions) =>
+    unwrapResult(window.api.expense.create(toPlainPayload(dto)), opts),
+  list: (query: ExpenseQuery, opts?: CallOptions) =>
+    unwrapResult(window.api.expense.list(toPlainPayload(query)), opts)
 };

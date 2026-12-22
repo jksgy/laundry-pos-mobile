@@ -48,6 +48,7 @@ import type { PayMethod } from '@shared/order';
 import { ledgerService } from './ledger.service';
 import { operationLogService } from './operationLog.service';
 import { settingService } from './setting.service';
+import { shiftService } from './shift.service';
 
 interface OperatorCtx {
   staffId: number;
@@ -962,7 +963,7 @@ export const memberService = {
           balancePrincipal: 0,
           balanceGift: 0,
           staffId: ctx.staffId,
-          shiftId: null,
+          shiftId: shiftService.getOpenShiftIdInTx(txDb, ctx.staffId),
           remark: `会员储值充值（${m.name}，实充 ${formatMoney(dto.payAmount)} 送 ${formatMoney(dto.giftAmount)}）`,
           createdAt: now
         })
@@ -1086,7 +1087,7 @@ export const memberService = {
           balancePrincipal: 0,
           balanceGift: 0,
           staffId: ctx.staffId,
-          shiftId: null,
+          shiftId: shiftService.getOpenShiftIdInTx(txDb, ctx.staffId),
           remark: `充值撤销退款（${m.name}）：${reason}`,
           createdAt: now
         })
@@ -1145,7 +1146,7 @@ export const memberService = {
             balancePrincipal: 0,
             balanceGift: 0,
             staffId: ctx.staffId,
-            shiftId: null,
+            shiftId: shiftService.getOpenShiftIdInTx(txDb, ctx.staffId),
             remark: `会员办理次卡：${m.name} - ${tpl.name}`,
             createdAt: now
           })
@@ -1248,7 +1249,7 @@ export const memberService = {
             balancePrincipal: 0,
             balanceGift: 0,
             staffId: ctx.staffId,
-            shiftId: null,
+            shiftId: shiftService.getOpenShiftIdInTx(txDb, ctx.staffId),
             remark: `会员退卡退款（${m.name}）：${reason}`,
             createdAt: now
           })

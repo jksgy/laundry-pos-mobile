@@ -47,3 +47,29 @@ export const expense = sqliteTable(
     index('idx_expense_category').on(table.category)
   ]
 );
+
+/**
+ * 交班记录表
+ */
+export const shift = sqliteTable(
+  'shift',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    staffId: integer('staff_id')
+      .notNull()
+      .references(() => staff.id),
+    startAt: text('start_at').notNull(),
+    endAt: text('end_at'),
+    openingCashFen: integer('opening_cash_fen').notNull().default(0),
+    expectedCashFen: integer('expected_cash_fen').notNull().default(0),
+    actualCashFen: integer('actual_cash_fen'),
+    cashDiffFen: integer('cash_diff_fen').notNull().default(0),
+    diffReason: text('diff_reason'),
+    summaryJson: text('summary_json').notNull().default('{}'),
+    status: text('status').notNull().default('open') // open | closed
+  },
+  (table) => [
+    index('idx_shift_staff_status').on(table.staffId, table.status),
+    index('idx_shift_start').on(table.startAt)
+  ]
+);

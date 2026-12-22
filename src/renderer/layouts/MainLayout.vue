@@ -74,6 +74,7 @@
       </el-table>
     </el-dialog>
 
+    <ShiftDialog ref="shiftDialogRef" />
     <LockScreen />
   </div>
 </template>
@@ -88,27 +89,37 @@ import { printerApi } from '@renderer/api';
 import { useHotkeys } from '@renderer/composables/useHotkeys';
 import { classifyScanCode, useScanner } from '@renderer/composables/useScanner';
 import LockScreen from '@renderer/components/LockScreen.vue';
+import ShiftDialog from '@renderer/components/ShiftDialog.vue';
 import type { PrintJobVO } from '@shared/printer';
 
 const route = useRoute();
 const router = useRouter();
 const authStore = useAuthStore();
 
-const navItems = [
-  { path: '/home', label: '首页', shortcut: '' },
-  { path: '/receive', label: '收衣', shortcut: 'F1' },
-  { path: '/pickup', label: '取衣', shortcut: 'F2' },
-  { path: '/items', label: '衣物', shortcut: '' },
-  { path: '/orders', label: '订单', shortcut: '' },
-  { path: '/members', label: '会员', shortcut: 'F3' },
-  { path: '/reports', label: '报表', shortcut: '' },
-  { path: '/settings', label: '设置', shortcut: '' }
-];
+const navItems = computed(() => {
+  const base = [
+    { path: '/home', label: '首页', shortcut: '' },
+    { path: '/receive', label: '收衣', shortcut: 'F1' },
+    { path: '/pickup', label: '取衣', shortcut: 'F2' },
+    { path: '/items', label: '衣物', shortcut: '' },
+    { path: '/orders', label: '订单', shortcut: '' },
+    { path: '/members', label: '会员', shortcut: 'F3' },
+    { path: '/expenses', label: '支出', shortcut: '' },
+    { path: '/reports', label: '报表', shortcut: '' }
+  ];
+  if (authStore.currentStaff?.role === 'manager') {
+    base.push({ path: '/logs', label: '日志', shortcut: '' });
+  }
+  base.push({ path: '/settings', label: '设置', shortcut: '' });
+  return base;
+});
 
 const currentTitle = computed(() => {
-  const matched = navItems.find((n) => n.path === route.path);
+  const matched = navItems.value.find((n) => n.path === route.path);
   return matched?.label ?? '洗衣店收银系统';
 });
+
+const shiftDialogRef = ref<InstanceType<typeof ShiftDialog> | null>(null);
 
 const clockText = ref(dayjs().format('YYYY-MM-DD HH:mm:ss'));
 const printQueue = ref<PrintJobVO[]>([]);
@@ -164,7 +175,7 @@ watch(
 );
 
 function handleShiftClick(): void {
-  ElMessage.info('交班对账功能将在阶段 5 实现');
+  void shiftDialogRef.value?.openDialog();
 }
 
 async function handleLock(): Promise<void> {
@@ -215,6 +226,7 @@ onMounted(() => {
     void refreshPrintQueue();
   }, 5000);
   resetIdleTimer();
+  void shiftDialogRef.value?.checkShiftOnLogin();
 });
 
 onUnmounted(() => {

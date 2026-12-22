@@ -26,6 +26,7 @@ import { ledgerService } from './ledger.service';
 import { operationLogService } from './operationLog.service';
 import { rackService } from './rack.service';
 import { settingService } from './setting.service';
+import { shiftService } from './shift.service';
 
 interface OperatorCtx {
   staffId: number;
@@ -396,7 +397,7 @@ export const pickupService = {
               balancePrincipal: balPrincipal,
               balanceGift: balGift,
               staffId: ctx.staffId,
-              shiftId: null,
+              shiftId: shiftService.getOpenShiftIdInTx(txDb, ctx.staffId),
               remark: '取衣补交尾款',
               createdAt: now
             })
@@ -451,7 +452,7 @@ export const pickupService = {
               balancePrincipal: balPrincipal,
               balanceGift: balGift,
               staffId: ctx.staffId,
-              shiftId: null,
+              shiftId: shiftService.getOpenShiftIdInTx(txDb, ctx.staffId),
               remark: '超期保管费',
               createdAt: now
             })

@@ -32,6 +32,7 @@ import type {
 import { operationLogService } from './operationLog.service';
 import { rackService } from './rack.service';
 import { settingService } from './setting.service';
+import { shiftService } from './shift.service';
 
 interface OperatorCtx {
   staffId: number;
@@ -552,7 +553,7 @@ export const itemService = {
             orderId: it.orderId,
             orderItemId: it.id,
             staffId: ctx.staffId,
-            shiftId: null,
+            shiftId: shiftService.getOpenShiftIdInTx(txDb, ctx.staffId),
             remark: `衣物 ${it.itemNo} ${typeLabels[dto.exceptionType]}赔付：${desc}`,
             createdAt: now
           })
