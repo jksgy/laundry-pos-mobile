@@ -24,6 +24,7 @@ export interface AppSettings {
   storageFeeUnitFen: number;
   storageFeeCapFen: number;
   rewashAllowedDays: number;
+  consumablesEnabled: boolean;
 }
 
 export interface SettingMeta<K extends keyof AppSettings = keyof AppSettings> {
@@ -153,6 +154,12 @@ export const SETTING_DEFINITIONS: { [K in keyof AppSettings]: SettingMeta<K> } =
     defaultValue: 7,
     label: '取走后允许返洗天数',
     description: '顾客取衣后多少天内支持免费返洗登记'
+  },
+  consumablesEnabled: {
+    key: 'consumablesEnabled',
+    defaultValue: false,
+    label: '启用耗材库存管理',
+    description: '开启后左侧导航将显示耗材库存管理模块与低库存预警'
   }
 };
 
@@ -177,6 +184,7 @@ export function getDefaultSettings(): AppSettings {
     storageFeeMode: SETTING_DEFINITIONS.storageFeeMode.defaultValue,
     storageFeeUnitFen: SETTING_DEFINITIONS.storageFeeUnitFen.defaultValue,
     storageFeeCapFen: SETTING_DEFINITIONS.storageFeeCapFen.defaultValue,
-    rewashAllowedDays: SETTING_DEFINITIONS.rewashAllowedDays.defaultValue
+    rewashAllowedDays: SETTING_DEFINITIONS.rewashAllowedDays.defaultValue,
+    consumablesEnabled: SETTING_DEFINITIONS.consumablesEnabled.defaultValue
   };
 }

@@ -99,6 +99,23 @@ import type {
   ShiftVO,
   VoidOrderDTO
 } from '@shared/finance';
+import type {
+  BusinessSummaryVO,
+  CategoryStatVO,
+  ConsumableStockChangeDTO,
+  ConsumableVO,
+  DailyTrendPointVO,
+  DashboardVO,
+  DemoDataResultVO,
+  ExpenseReportVO,
+  MemberReportVO,
+  PayMethodStatVO,
+  ProfitReportVO,
+  ReportRangeQuery,
+  SaveConsumableDTO,
+  ServiceStatVO,
+  StaffStatVO
+} from '@shared/report';
 
 function invoke<T>(channel: string, payload?: unknown): Promise<Result<T>> {
   return ipcRenderer.invoke(channel, payload) as Promise<Result<T>>;
@@ -318,6 +335,44 @@ export const api = {
       invoke(IPC_CHANNELS.EXPENSE_CREATE, dto),
     list: (query: ExpenseQuery): Promise<Result<ExpenseListResultVO>> =>
       invoke(IPC_CHANNELS.EXPENSE_LIST, query)
+  },
+  report: {
+    dashboard: (): Promise<Result<DashboardVO>> => invoke(IPC_CHANNELS.REPORT_DASHBOARD),
+    summary: (range: ReportRangeQuery): Promise<Result<BusinessSummaryVO>> =>
+      invoke(IPC_CHANNELS.REPORT_SUMMARY, range),
+    byPayMethod: (range: ReportRangeQuery): Promise<Result<PayMethodStatVO[]>> =>
+      invoke(IPC_CHANNELS.REPORT_BY_PAY_METHOD, range),
+    byCategory: (range: ReportRangeQuery): Promise<Result<CategoryStatVO[]>> =>
+      invoke(IPC_CHANNELS.REPORT_BY_CATEGORY, range),
+    byService: (range: ReportRangeQuery): Promise<Result<ServiceStatVO[]>> =>
+      invoke(IPC_CHANNELS.REPORT_BY_SERVICE, range),
+    byStaff: (range: ReportRangeQuery): Promise<Result<StaffStatVO[]>> =>
+      invoke(IPC_CHANNELS.REPORT_BY_STAFF, range),
+    memberStats: (range: ReportRangeQuery): Promise<Result<MemberReportVO>> =>
+      invoke(IPC_CHANNELS.REPORT_MEMBER_STATS, range),
+    expenseStats: (range: ReportRangeQuery): Promise<Result<ExpenseReportVO>> =>
+      invoke(IPC_CHANNELS.REPORT_EXPENSE_STATS, range),
+    profit: (range: ReportRangeQuery): Promise<Result<ProfitReportVO>> =>
+      invoke(IPC_CHANNELS.REPORT_PROFIT, range),
+    dailyTrend: (range: ReportRangeQuery): Promise<Result<DailyTrendPointVO[]>> =>
+      invoke(IPC_CHANNELS.REPORT_DAILY_TREND, range),
+    exportExcel: (range: ReportRangeQuery): Promise<Result<{ filePath: string } | null>> =>
+      invoke(IPC_CHANNELS.REPORT_EXPORT_EXCEL, range)
+  },
+  consumable: {
+    list: (): Promise<Result<ConsumableVO[]>> => invoke(IPC_CHANNELS.CONSUMABLE_LIST),
+    save: (dto: SaveConsumableDTO): Promise<Result<ConsumableVO>> =>
+      invoke(IPC_CHANNELS.CONSUMABLE_SAVE, dto),
+    changeStock: (dto: ConsumableStockChangeDTO): Promise<Result<ConsumableVO>> =>
+      invoke(IPC_CHANNELS.CONSUMABLE_CHANGE_STOCK, dto)
+  },
+  migration: {
+    exportPackage: (): Promise<Result<{ filePath: string; fileSize: number } | null>> =>
+      invoke(IPC_CHANNELS.MIGRATION_EXPORT)
+  },
+  demo: {
+    generate: (mode: 'demo' | 'perf'): Promise<Result<DemoDataResultVO>> =>
+      invoke(IPC_CHANNELS.DEMO_GENERATE, { mode })
   }
 };
 

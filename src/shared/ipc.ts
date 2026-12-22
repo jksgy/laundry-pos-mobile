@@ -330,7 +330,25 @@ export const IPC_CHANNELS = {
   SHIFT_CLOSE: 'shift:close',
   SHIFT_LIST: 'shift:list',
   EXPENSE_CREATE: 'expense:create',
-  EXPENSE_LIST: 'expense:list'
+  EXPENSE_LIST: 'expense:list',
+
+  // 阶段 6：报表统计、耗材库存、迁移数据包导出、演示数据
+  REPORT_DASHBOARD: 'report:dashboard',
+  REPORT_SUMMARY: 'report:summary',
+  REPORT_BY_PAY_METHOD: 'report:byPayMethod',
+  REPORT_BY_CATEGORY: 'report:byCategory',
+  REPORT_BY_SERVICE: 'report:byService',
+  REPORT_BY_STAFF: 'report:byStaff',
+  REPORT_MEMBER_STATS: 'report:memberStats',
+  REPORT_EXPENSE_STATS: 'report:expenseStats',
+  REPORT_PROFIT: 'report:profit',
+  REPORT_DAILY_TREND: 'report:dailyTrend',
+  REPORT_EXPORT_EXCEL: 'report:exportExcel',
+  CONSUMABLE_LIST: 'consumable:list',
+  CONSUMABLE_SAVE: 'consumable:save',
+  CONSUMABLE_CHANGE_STOCK: 'consumable:changeStock',
+  MIGRATION_EXPORT: 'migration:export',
+  DEMO_GENERATE: 'demo:generate'
 } as const;
 
 export type IpcChannel = (typeof IPC_CHANNELS)[keyof typeof IPC_CHANNELS];

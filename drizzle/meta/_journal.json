@@ -36,6 +36,13 @@
       "when": 1797904046062,
       "tag": "0004_stage5_shift",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1797925971124,
+      "tag": "0005_stage6_consumables",
+      "breakpoints": true
     }
   ]
 }

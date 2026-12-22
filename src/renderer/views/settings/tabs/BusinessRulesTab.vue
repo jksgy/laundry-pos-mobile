@@ -87,6 +87,11 @@
         />
       </el-form-item>
 
+      <el-form-item label="启用耗材库存管理">
+        <el-switch v-model="form.consumablesEnabled" :disabled="!canEdit" />
+        <span class="hint">开启后左侧导航显示「耗材」管理并在首页提示低库存预警</span>
+      </el-form-item>
+
       <el-form-item v-if="canEdit">
         <el-button type="primary" :loading="saving" @click="handleSave">保存业务规则</el-button>
       </el-form-item>
@@ -139,6 +144,7 @@ const form = reactive<{
   storageFeeUnitYuan: number;
   storageFeeCapYuan: number;
   rewashAllowedDays: number;
+  consumablesEnabled: boolean;
 }>({
   autoLockMinutes: 15,
   defaultPickupDays: 3,
@@ -149,7 +155,8 @@ const form = reactive<{
   storageFeeMode: 'daily',
   storageFeeUnitYuan: 1,
   storageFeeCapYuan: 50,
-  rewashAllowedDays: 7
+  rewashAllowedDays: 7,
+  consumablesEnabled: false
 });
 
 onMounted(async () => {
@@ -164,6 +171,7 @@ onMounted(async () => {
   form.storageFeeUnitYuan = Number((authStore.settings.storageFeeUnitFen / 100).toFixed(2));
   form.storageFeeCapYuan = Number((authStore.settings.storageFeeCapFen / 100).toFixed(2));
   form.rewashAllowedDays = authStore.settings.rewashAllowedDays;
+  form.consumablesEnabled = authStore.settings.consumablesEnabled;
 });
 
 async function handleSave(): Promise<void> {
@@ -180,7 +188,8 @@ async function handleSave(): Promise<void> {
         storageFeeMode: form.storageFeeMode,
         storageFeeUnitFen: yuanToFen(form.storageFeeUnitYuan),
         storageFeeCapFen: yuanToFen(form.storageFeeCapYuan),
-        rewashAllowedDays: form.rewashAllowedDays
+        rewashAllowedDays: form.rewashAllowedDays,
+        consumablesEnabled: form.consumablesEnabled
       }
     });
     await authStore.refreshSettings();

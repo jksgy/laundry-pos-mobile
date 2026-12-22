@@ -19,6 +19,15 @@
             </el-button>
             <el-button
               v-if="canRestore"
+              type="warning"
+              plain
+              :loading="exportingMigration"
+              @click="handleExportMigration"
+            >
+              导出迁移数据包 (JSON+照片)
+            </el-button>
+            <el-button
+              v-if="canRestore"
               type="danger"
               plain
               :loading="restoring"
@@ -110,7 +119,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue';
 import { ElMessage, ElMessageBox } from 'element-plus';
-import { backupApi, settingApi } from '@renderer/api';
+import { backupApi, migrationApi, settingApi } from '@renderer/api';
 import { useAuthStore } from '@renderer/stores/auth';
 import type { BackupListVO } from '@shared/ipc';
 import { PERMISSIONS } from '@shared/permissions';
@@ -122,6 +131,7 @@ const canManageSetting = computed(() => authStore.can(PERMISSIONS.SETTING_MANAGE
 const backupData = ref<BackupListVO | null>(null);
 const backingUp = ref(false);
 const exporting = ref(false);
+const exportingMigration = ref(false);
 const restoring = ref(false);
 const savingConfig = ref(false);
 
@@ -176,6 +186,18 @@ async function handleExportZip(): Promise<void> {
     }
   } finally {
     exporting.value = false;
+  }
+}
+
+async function handleExportMigration(): Promise<void> {
+  exportingMigration.value = true;
+  try {
+    const res = await migrationApi.exportPackage();
+    if (res) {
+      ElMessage.success(`迁移数据包已导出（${(res.fileSize / 1024).toFixed(1)} KB）：${res.filePath}`);
+    }
+  } finally {
+    exportingMigration.value = false;
   }
 }
 

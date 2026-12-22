@@ -73,3 +73,40 @@ export const shift = sqliteTable(
     index('idx_shift_start').on(table.startAt)
   ]
 );
+
+/**
+ * 耗材档案表（可选模块）
+ */
+export const consumable = sqliteTable('consumable', {
+  id: integer('id').primaryKey({ autoIncrement: true }),
+  name: text('name').notNull().unique(),
+  unit: text('unit').notNull().default('瓶'),
+  spec: text('spec'),
+  stock: integer('stock').notNull().default(0),
+  minStock: integer('min_stock').notNull().default(5),
+  unitPriceFen: integer('unit_price_fen').notNull().default(0),
+  status: text('status').notNull().default('active'),
+  updatedAt: text('updated_at').notNull()
+});
+
+/**
+ * 耗材出入库流水表
+ */
+export const consumableLog = sqliteTable(
+  'consumable_log',
+  {
+    id: integer('id').primaryKey({ autoIncrement: true }),
+    consumableId: integer('consumable_id')
+      .notNull()
+      .references(() => consumable.id),
+    type: text('type').notNull(), // in | out
+    quantity: integer('quantity').notNull(),
+    stockAfter: integer('stock_after').notNull(),
+    staffId: integer('staff_id')
+      .notNull()
+      .references(() => staff.id),
+    remark: text('remark'),
+    createdAt: text('created_at').notNull()
+  },
+  (table) => [index('idx_consumable_log_item').on(table.consumableId, table.createdAt)]
+);

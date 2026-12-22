@@ -104,9 +104,12 @@ const navItems = computed(() => {
     { path: '/items', label: '衣物', shortcut: '' },
     { path: '/orders', label: '订单', shortcut: '' },
     { path: '/members', label: '会员', shortcut: 'F3' },
-    { path: '/expenses', label: '支出', shortcut: '' },
-    { path: '/reports', label: '报表', shortcut: '' }
+    { path: '/expenses', label: '支出', shortcut: '' }
   ];
+  if (authStore.settings.consumablesEnabled) {
+    base.push({ path: '/consumables', label: '耗材', shortcut: '' });
+  }
+  base.push({ path: '/reports', label: '报表', shortcut: '' });
   if (authStore.currentStaff?.role === 'manager') {
     base.push({ path: '/logs', label: '日志', shortcut: '' });
   }

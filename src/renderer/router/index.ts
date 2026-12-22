@@ -10,9 +10,10 @@ import ItemsView from '@renderer/views/items/ItemsView.vue';
 import OrdersView from '@renderer/views/orders/OrdersView.vue';
 import MembersView from '@renderer/views/members/MembersView.vue';
 import ExpensesView from '@renderer/views/expenses/ExpensesView.vue';
+import ReportsView from '@renderer/views/reports/ReportsView.vue';
+import ConsumablesView from '@renderer/views/consumables/ConsumablesView.vue';
 import LogsView from '@renderer/views/logs/LogsView.vue';
 import SettingsView from '@renderer/views/settings/SettingsView.vue';
-import StagePlaceholder from '@renderer/components/StagePlaceholder.vue';
 
 const routes: RouteRecordRaw[] = [
   { path: '/setup', name: 'setup', component: SetupView, meta: { public: true } },
@@ -29,17 +30,9 @@ const routes: RouteRecordRaw[] = [
       { path: 'orders', name: 'orders', component: OrdersView },
       { path: 'members', name: 'members', component: MembersView },
       { path: 'expenses', name: 'expenses', component: ExpensesView },
+      { path: 'consumables', name: 'consumables', component: ConsumablesView },
+      { path: 'reports', name: 'reports', component: ReportsView },
       { path: 'logs', name: 'logs', component: LogsView },
-      {
-        path: 'reports',
-        name: 'reports',
-        component: StagePlaceholder,
-        props: {
-          title: '营业报表统计',
-          stage: '阶段 6 实现',
-          description: '支持营业概况、支付方式、品类服务、员工业绩、支出与利润报表及导出。'
-        }
-      },
       { path: 'settings', name: 'settings', component: SettingsView }
     ]
   }

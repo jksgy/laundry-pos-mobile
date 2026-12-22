@@ -20,6 +20,7 @@ import { registerPrinterHandlers } from './ipc/handlers/printer.handler';
 import { registerMemberHandlers } from './ipc/handlers/member.handler';
 import { registerOpsHandlers } from './ipc/handlers/ops.handler';
 import { registerFinanceHandlers } from './ipc/handlers/finance.handler';
+import { registerReportHandlers } from './ipc/handlers/report.handler';
 import { seedDefaultCatalogIfNeeded } from './db/seed/defaultCatalog';
 import { seedDefaultMemberRulesIfNeeded } from './services/member.service';
 import { seedDefaultRacksIfNeeded } from './services/rack.service';
@@ -246,6 +247,7 @@ if (!gotTheLock) {
     registerMemberHandlers();
     registerOpsHandlers();
     registerFinanceHandlers();
+    registerReportHandlers();
 
     mainWindow = createMainWindow();
 

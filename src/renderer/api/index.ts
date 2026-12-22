@@ -55,6 +55,11 @@ import type {
   ShiftQuery,
   VoidOrderDTO
 } from '@shared/finance';
+import type {
+  ConsumableStockChangeDTO,
+  ReportRangeQuery,
+  SaveConsumableDTO
+} from '@shared/report';
 
 export const authApi = {
   bootstrapStatus: (opts?: CallOptions) => unwrapResult(window.api.auth.bootstrapStatus(), opts),
@@ -274,4 +279,45 @@ export const expenseApi = {
     unwrapResult(window.api.expense.create(toPlainPayload(dto)), opts),
   list: (query: ExpenseQuery, opts?: CallOptions) =>
     unwrapResult(window.api.expense.list(toPlainPayload(query)), opts)
+};
+
+export const reportApi = {
+  dashboard: (opts?: CallOptions) => unwrapResult(window.api.report.dashboard(), opts),
+  summary: (range: ReportRangeQuery, opts?: CallOptions) =>
+    unwrapResult(window.api.report.summary(toPlainPayload(range)), opts),
+  byPayMethod: (range: ReportRangeQuery, opts?: CallOptions) =>
+    unwrapResult(window.api.report.byPayMethod(toPlainPayload(range)), opts),
+  byCategory: (range: ReportRangeQuery, opts?: CallOptions) =>
+    unwrapResult(window.api.report.byCategory(toPlainPayload(range)), opts),
+  byService: (range: ReportRangeQuery, opts?: CallOptions) =>
+    unwrapResult(window.api.report.byService(toPlainPayload(range)), opts),
+  byStaff: (range: ReportRangeQuery, opts?: CallOptions) =>
+    unwrapResult(window.api.report.byStaff(toPlainPayload(range)), opts),
+  memberStats: (range: ReportRangeQuery, opts?: CallOptions) =>
+    unwrapResult(window.api.report.memberStats(toPlainPayload(range)), opts),
+  expenseStats: (range: ReportRangeQuery, opts?: CallOptions) =>
+    unwrapResult(window.api.report.expenseStats(toPlainPayload(range)), opts),
+  profit: (range: ReportRangeQuery, opts?: CallOptions) =>
+    unwrapResult(window.api.report.profit(toPlainPayload(range)), opts),
+  dailyTrend: (range: ReportRangeQuery, opts?: CallOptions) =>
+    unwrapResult(window.api.report.dailyTrend(toPlainPayload(range)), opts),
+  exportExcel: (range: ReportRangeQuery, opts?: CallOptions) =>
+    unwrapResult(window.api.report.exportExcel(toPlainPayload(range)), opts)
+};
+
+export const consumableApi = {
+  list: (opts?: CallOptions) => unwrapResult(window.api.consumable.list(), opts),
+  save: (dto: SaveConsumableDTO, opts?: CallOptions) =>
+    unwrapResult(window.api.consumable.save(toPlainPayload(dto)), opts),
+  changeStock: (dto: ConsumableStockChangeDTO, opts?: CallOptions) =>
+    unwrapResult(window.api.consumable.changeStock(toPlainPayload(dto)), opts)
+};
+
+export const migrationApi = {
+  exportPackage: (opts?: CallOptions) => unwrapResult(window.api.migration.exportPackage(), opts)
+};
+
+export const demoApi = {
+  generate: (mode: 'demo' | 'perf', opts?: CallOptions) =>
+    unwrapResult(window.api.demo.generate(mode), opts)
 };
