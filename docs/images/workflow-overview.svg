@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360">
+  <defs>
+    <linearGradient id="stepGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0891b2"/>
+      <stop offset="100%" stop-color="#0d9488"/>
+    </linearGradient>
+    <filter id="cardShadow" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#0f172a" flood-opacity="0.08"/>
+    </filter>
+  </defs>
+
+  <rect width="1200" height="360" rx="16" fill="#f8fafc"/>
+  <text x="600" y="48" text-anchor="middle" fill="#0f172a" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="22" font-weight="700">洗衣店全流程闭环：从极速收衣到精准交班</text>
+  <text x="600" y="74" text-anchor="middle" fill="#64748b" font-family="Microsoft YaHei, PingFang SC, sans-serif" font-size="14">全链路整数分计算 · SQLite 单事务强一致 · 扫码枪全自动路由 · 离线断网稳健运行</text>
+
+  <!-- Step Cards -->
+  <g filter="url(#cardShadow)" font-family="Microsoft YaHei, PingFang SC, sans-serif">
+    <!-- Step 1 -->
+    <rect x="34" y="106" width="206" height="214" rx="14" fill="#ffffff" stroke="#e2e8f0"/>
+    <rect x="52" y="124" width="44" height="44" rx="12" fill="url(#stepGrad)"/>
+    <text x="74" y="153" text-anchor="middle" fill="#ffffff" font-size="20" font-weight="700">1</text>
+    <text x="52" y="198" fill="#0f172a" font-size="17" font-weight="700">极速收衣开单</text>
+    <text x="52" y="224" fill="#475569" font-size="13">• 拼音首字母秒添品类</text>
+    <text x="52" y="246" fill="#475569" font-size="13">• 拍照举证 / 瑕疵附件</text>
+    <text x="52" y="268" fill="#475569" font-size="13">• 余额 / 次卡 / 混合支付</text>
+    <text x="52" y="290" fill="#0891b2" font-size="13" font-weight="600">• 自动打印小票与标签</text>
+
+    <!-- Arrow 1 -->
+    <path d="M246 213 H268 L262 206 M268 213 L262 220" fill="none" stroke="#0891b2" stroke-width="2.5" stroke-linecap="round"/>
+
+    <!-- Step 2 -->
+    <rect x="274" y="106" width="206" height="214" rx="14" fill="#ffffff" stroke="#e2e8f0"/>
+    <rect x="292" y="124" width="44" height="44" rx="12" fill="url(#stepGrad)"/>
+    <text x="314" y="153" text-anchor="middle" fill="#ffffff" font-size="20" font-weight="700">2</text>
+    <text x="292" y="198" fill="#0f172a" font-size="17" font-weight="700">洗护扫码流转</text>
+    <text x="292" y="224" fill="#475569" font-size="13">• 批量扫码设为「清洗中」</text>
+    <text x="292" y="246" fill="#475569" font-size="13">• 严格状态机防漏扫跳步</text>
+    <text x="292" y="268" fill="#475569" font-size="13">• 成功绿音 / 非法红音拦截</text>
+    <text x="292" y="290" fill="#0891b2" font-size="13" font-weight="600">• 完整记录生命周期日志</text>
+
+    <!-- Arrow 2 -->
+    <path d="M486 213 H508 L502 206 M508 213 L502 220" fill="none" stroke="#0891b2" stroke-width="2.5" stroke-linecap="round"/>
+
+    <!-- Step 3 -->
+    <rect x="514" y="106" width="206" height="214" rx="14" fill="#ffffff" stroke="#e2e8f0"/>
+    <rect x="532" y="124" width="44" height="44" rx="12" fill="url(#stepGrad)"/>
+    <text x="554" y="153" text-anchor="middle" fill="#ffffff" font-size="20" font-weight="700">3</text>
+    <text x="532" y="198" fill="#0f172a" font-size="17" font-weight="700">智能格架上架</text>
+    <text x="532" y="224" fill="#475569" font-size="13">• 扫「已完成」自动分格</text>
+    <text x="532" y="246" fill="#475569" font-size="13">• 同订单优先分配相邻格架</text>
+    <text x="532" y="268" fill="#475569" font-size="13">• 大字播报格架号可换格</text>
+    <text x="532" y="290" fill="#0891b2" font-size="13" font-weight="600">• 网格总览一键查衣</text>
+
+    <!-- Arrow 3 -->
+    <path d="M726 213 H748 L742 206 M748 213 L742 220" fill="none" stroke="#0891b2" stroke-width="2.5" stroke-linecap="round"/>
+
+    <!-- Step 4 -->
+    <rect x="754" y="106" width="206" height="214" rx="14" fill="#ffffff" stroke="#e2e8f0"/>
+    <rect x="772" y="124" width="44" height="44" rx="12" fill="url(#stepGrad)"/>
+    <text x="794" y="153" text-anchor="middle" fill="#ffffff" font-size="20" font-weight="700">4</text>
+    <text x="772" y="198" fill="#0f172a" font-size="17" font-weight="700">扫码核对取衣</text>
+    <text x="772" y="224" fill="#475569" font-size="13">• 任意页扫小票直达取衣</text>
+    <text x="772" y="246" fill="#475569" font-size="13">• 随衣附件弹窗逐项核对</text>
+    <text x="772" y="268" fill="#475569" font-size="13">• 自动算超期保管费与欠款</text>
+    <text x="772" y="290" fill="#0891b2" font-size="13" font-weight="600">• 取走即刻释放空闲格架</text>
+
+    <!-- Arrow 4 -->
+    <path d="M966 213 H988 L982 206 M988 213 L982 220" fill="none" stroke="#0891b2" stroke-width="2.5" stroke-linecap="round"/>
+
+    <!-- Step 5 -->
+    <rect x="994" y="106" width="172" height="214" rx="14" fill="#ffffff" stroke="#e2e8f0"/>
+    <rect x="1012" y="124" width="44" height="44" rx="12" fill="#f59e0b"/>
+    <text x="1034" y="153" text-anchor="middle" fill="#ffffff" font-size="20" font-weight="700">5</text>
+    <text x="1012" y="198" fill="#0f172a" font-size="17" font-weight="700">交班与报表</text>
+    <text x="1012" y="224" fill="#475569" font-size="13">• 备用金现金精确核对</text>
+    <text x="1012" y="246" fill="#475569" font-size="13">• 原路退款防套现</text>
+    <text x="1012" y="268" fill="#475569" font-size="13">• 7 大 SQL 实时报表</text>
+    <text x="1012" y="290" fill="#d97706" font-size="13" font-weight="600">• 自动备份 &amp; ZIP 迁移</text>
+  </g>
+</svg>
