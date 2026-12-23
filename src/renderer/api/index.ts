@@ -96,7 +96,8 @@ export const settingApi = {
   getSystemInfo: (opts?: CallOptions) => unwrapResult(window.api.setting.getSystemInfo(), opts),
   openPath: (target: 'data' | 'logs' | 'backups' | 'photos', opts?: CallOptions) =>
     unwrapResult(window.api.setting.openPath(target), opts),
-  pickDirectory: (opts?: CallOptions) => unwrapResult(window.api.setting.pickDirectory(), opts)
+  pickDirectory: (opts?: CallOptions) => unwrapResult(window.api.setting.pickDirectory(), opts),
+  getLanStatus: (opts?: CallOptions) => unwrapResult(window.api.setting.getLanStatus(), opts)
 };
 
 export const logApi = {

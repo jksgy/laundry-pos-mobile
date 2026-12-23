@@ -8,6 +8,7 @@ import {
   type BootstrapStatusVO,
   type CreateStaffDTO,
   type InitSetupDTO,
+  type LanServerStatusVO,
   type LoginDTO,
   type OperationLogQuery,
   type OperationLogVO,
@@ -155,7 +156,8 @@ export const api = {
     getSystemInfo: (): Promise<Result<SystemInfoVO>> => invoke(IPC_CHANNELS.SETTING_GET_SYSTEM_INFO),
     openPath: (target: 'data' | 'logs' | 'backups' | 'photos'): Promise<Result<void>> =>
       invoke(IPC_CHANNELS.SETTING_OPEN_PATH, { target }),
-    pickDirectory: (): Promise<Result<string | null>> => invoke(IPC_CHANNELS.SETTING_PICK_DIRECTORY)
+    pickDirectory: (): Promise<Result<string | null>> => invoke(IPC_CHANNELS.SETTING_PICK_DIRECTORY),
+    getLanStatus: (): Promise<Result<LanServerStatusVO>> => invoke(IPC_CHANNELS.LAN_STATUS)
   },
   log: {
     query: (query: OperationLogQuery): Promise<Result<PageResult<OperationLogVO>>> =>

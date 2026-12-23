@@ -34,3 +34,14 @@ playwright-report/
 src/renderer/auto-imports.d.ts
 src/renderer/components.d.ts
 *.tsbuildinfo
+
+# 本地演示文档（仅保留本地，不推送仓库）
+docs/presentations/
+
+# 安卓手机端本地构建与环境产物
+mobile/android/local.properties
+mobile/android/.gradle/
+mobile/android/build/
+mobile/android/app/build/
+mobile/android/app/src/main/assets/public/
+mobile/android/capacitor-cordova-android-plugins/

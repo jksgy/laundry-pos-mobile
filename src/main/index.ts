@@ -26,6 +26,7 @@ import { seedDefaultMemberRulesIfNeeded } from './services/member.service';
 import { seedDefaultRacksIfNeeded } from './services/rack.service';
 import { authService } from './services/auth.service';
 import { backupService } from './services/backup.service';
+import { lanServer } from './server/lanServer';
 
 let mainWindow: BrowserWindow | null = null;
 let dbHealthy = true;
@@ -249,6 +250,10 @@ if (!gotTheLock) {
     registerFinanceHandlers();
     registerReportHandlers();
 
+    void lanServer.start({ appVersion: app.getVersion() }).catch((err) => {
+      logger.error('局域网手机端同步服务启动失败（不影响桌面端使用）:', err);
+    });
+
     mainWindow = createMainWindow();
 
     app.on('activate', () => {
@@ -274,7 +279,8 @@ if (!gotTheLock) {
         logger.error('应用退出前自动备份失败:', err);
       });
 
-    void Promise.race([backupTask, timeout]).finally(() => {
+    void Promise.race([backupTask, timeout]).finally(async () => {
+      await lanServer.stop().catch(() => undefined);
       closeDatabase();
       app.quit();
     });

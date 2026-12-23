@@ -20,6 +20,7 @@
       <PrinterSettingsTab v-else-if="activeTab === 'printer'" />
       <StaffManageTab v-else-if="activeTab === 'staff'" />
       <BusinessRulesTab v-else-if="activeTab === 'rules'" />
+      <MobileConnectTab v-else-if="activeTab === 'mobile'" />
       <DataManageTab v-else-if="activeTab === 'data'" />
       <AboutTab v-else-if="activeTab === 'about'" />
     </div>
@@ -36,11 +37,12 @@ import MemberRulesTab from './tabs/MemberRulesTab.vue';
 import PrinterSettingsTab from './tabs/PrinterSettingsTab.vue';
 import StaffManageTab from './tabs/StaffManageTab.vue';
 import BusinessRulesTab from './tabs/BusinessRulesTab.vue';
+import MobileConnectTab from './tabs/MobileConnectTab.vue';
 import DataManageTab from './tabs/DataManageTab.vue';
 import AboutTab from './tabs/AboutTab.vue';
 
 interface TabItem {
-  key: 'shop' | 'catalog' | 'memberRules' | 'printer' | 'staff' | 'rules' | 'data' | 'about';
+  key: 'shop' | 'catalog' | 'memberRules' | 'printer' | 'staff' | 'rules' | 'mobile' | 'data' | 'about';
   label: string;
   permission?: Permission;
 }
@@ -52,6 +54,7 @@ const allTabs: TabItem[] = [
   { key: 'printer', label: '打印设置' },
   { key: 'staff', label: '员工管理', permission: PERMISSIONS.STAFF_MANAGE },
   { key: 'rules', label: '业务规则' },
+  { key: 'mobile', label: '手机端连接' },
   { key: 'data', label: '数据管理' },
   { key: 'about', label: '关于系统' }
 ];

@@ -37,6 +37,14 @@ export type IpcHandlerFn<TInput, TOutput> = (
   ctx: HandlerContext
 ) => Promise<TOutput> | TOutput;
 
+interface RegisteredHandlerEntry {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  handler: IpcHandlerFn<any, any>;
+  options: RegisterHandlerOptions;
+}
+
+const registeredHandlers = new Map<string, RegisteredHandlerEntry>();
+
 let sessionProvider: SessionProvider = {
   getSession: () => ({ staff: null, locked: false }),
   consumeAuthToken: () => {
@@ -141,7 +149,90 @@ export function registerHandler<TInput = void, TOutput = void>(
   handler: IpcHandlerFn<TInput, TOutput>,
   options: RegisterHandlerOptions = {}
 ): void {
+  registeredHandlers.set(channel, { handler, options });
   const wrapped = wrapHandler(channel, handler, options);
-  ipcMain.removeHandler(channel);
-  ipcMain.handle(channel, (event, payload: TInput) => wrapped(event, payload));
+  if (ipcMain) {
+    ipcMain.removeHandler(channel);
+    ipcMain.handle(channel, (event, payload: TInput) => wrapped(event, payload));
+  }
+}
+
+/**
+ * 供局域网 HTTP 网关以独立手机会话调用已注册的业务处理器（不影响桌面端当前会话）
+ */
+export async function invokeRegisteredHandler<TInput = unknown, TOutput = unknown>(
+  channel: string,
+  payload: TInput,
+  sessionOverride: { staff: StaffVO | null; locked: boolean }
+): Promise<Result<TOutput>> {
+  const entry = registeredHandlers.get(channel);
+  if (!entry) {
+    return {
+      success: false,
+      error: {
+        code: ERROR_CODES.SYS_002,
+        message: `不支持的接口通道: ${channel}`
+      }
+    };
+  }
+
+  try {
+    const { staff, locked } = sessionOverride;
+    let authorizerId: number | null = null;
+
+    if (!entry.options.public) {
+      if (!staff) {
+        throw new AppError(ERROR_CODES.AUTH_003, '请先登录收银系统');
+      }
+      if (locked && !entry.options.allowWhenLocked) {
+        throw new AppError(ERROR_CODES.AUTH_003, '系统已锁屏，请先输入 PIN 解锁');
+      }
+    }
+
+    if (entry.options.permission) {
+      if (!staff) {
+        throw new AppError(ERROR_CODES.AUTH_003, '请先登录收银系统');
+      }
+      const allowed = hasPermission(staff.role, staff.permissions, entry.options.permission);
+      if (!allowed) {
+        const authToken =
+          payload && typeof payload === 'object'
+            ? (payload as AuthorizedPayload).authToken
+            : undefined;
+
+        if (!authToken) {
+          throw new AppError(ERROR_CODES.AUTH_004, '当前账号无此操作权限，需要店长临时授权');
+        }
+        const consumed = sessionProvider.consumeAuthToken(authToken, entry.options.permission);
+        authorizerId = consumed.authorizerId;
+      }
+    }
+
+    const data = (await entry.handler(payload, {
+      event: null,
+      currentStaff: staff,
+      authorizerId
+    })) as TOutput;
+    return { success: true, data };
+  } catch (err) {
+    if (err instanceof AppError) {
+      return {
+        success: false,
+        error: {
+          code: err.code,
+          message: err.message,
+          details: err.details
+        }
+      };
+    }
+
+    registryLogger.error(`[LAN:${channel}] 未预期异常:`, err);
+    return {
+      success: false,
+      error: {
+        code: ERROR_CODES.SYS_001,
+        message: '系统错误，请联系管理员'
+      }
+    };
+  }
 }

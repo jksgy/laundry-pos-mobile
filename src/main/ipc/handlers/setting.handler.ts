@@ -2,7 +2,13 @@ import { app, dialog, shell } from 'electron';
 import { registerHandler } from '@main/ipc/registry';
 import { getAppPaths } from '@main/paths';
 import { settingService } from '@main/services/setting.service';
-import { IPC_CHANNELS, type SystemInfoVO, type UpdateSettingDTO } from '@shared/ipc';
+import { lanServer } from '@main/server/lanServer';
+import {
+  IPC_CHANNELS,
+  type LanServerStatusVO,
+  type SystemInfoVO,
+  type UpdateSettingDTO
+} from '@shared/ipc';
 import { PERMISSIONS } from '@shared/permissions';
 import type { AppSettings } from '@shared/settings';
 
@@ -63,4 +69,6 @@ export function registerSettingHandlers(): void {
     },
     { permission: PERMISSIONS.SETTING_MANAGE }
   );
+
+  registerHandler<void, LanServerStatusVO>(IPC_CHANNELS.LAN_STATUS, () => lanServer.getStatus());
 }

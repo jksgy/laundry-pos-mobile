@@ -174,6 +174,24 @@ export interface SystemInfoVO {
   backupDir: string;
 }
 
+export interface LanAddressItemVO {
+  name: string;
+  ip: string;
+  url: string;
+  qrDataUrl: string;
+  recommended: boolean;
+}
+
+export interface LanServerStatusVO {
+  running: boolean;
+  port: number;
+  primaryUrl: string | null;
+  primaryQrDataUrl: string | null;
+  addresses: LanAddressItemVO[];
+  activeMobileCount: number;
+  errorMessage: string | null;
+}
+
 export interface OperationLogVO {
   id: number;
   staffId: number | null;
@@ -244,6 +262,7 @@ export const IPC_CHANNELS = {
   SETTING_GET_SYSTEM_INFO: 'setting:getSystemInfo',
   SETTING_OPEN_PATH: 'setting:openPath',
   SETTING_PICK_DIRECTORY: 'setting:pickDirectory',
+  LAN_STATUS: 'lan:status',
 
   LOG_QUERY: 'log:query',
 

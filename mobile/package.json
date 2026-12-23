@@ -1,0 +1,30 @@
+{
+  "name": "laundry-pos-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "洗衣店收银系统（安卓手机端 - 局域网同步版）",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vue-tsc --noEmit && vite build",
+    "preview": "vite preview --host",
+    "cap:sync": "npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^6.2.1",
+    "@capacitor/core": "^6.2.1",
+    "dayjs": "^1.11.13",
+    "html5-qrcode": "^2.3.8",
+    "pinia": "^2.3.0",
+    "vant": "^4.9.19",
+    "vue": "^3.5.13",
+    "vue-router": "^4.5.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.2.1",
+    "@vitejs/plugin-vue": "^5.2.1",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.6",
+    "vue-tsc": "^2.2.0"
+  }
+}
