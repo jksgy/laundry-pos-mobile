@@ -15,15 +15,21 @@
             <template v-if="selectedMember">
               {{ selectedMember.phone }} · 余额 ¥{{ fenToYuan(selectedMember.totalBalance) }} ·
               {{ selectedMember.discountRate < 1000 ? `${(selectedMember.discountRate / 100).toFixed(1)}折` : '原价' }}
+              <span v-if="activeMemberCards.length > 0"> · 次卡 {{ activeMemberCards.length }}张</span>
             </template>
             <template v-else>
               {{ customerPhone ? `手机：${customerPhone}` : '点此搜索会员或录入顾客手机号' }}
             </template>
           </div>
         </div>
-        <van-button size="small" type="primary" plain round @click="memberPopupVisible = true">
-          {{ selectedMember ? '更换' : '选会员' }}
-        </van-button>
+        <div class="customer-btns">
+          <van-button size="small" type="warning" plain round @click="openHeldDrawer">
+            挂单{{ heldOrders.length > 0 ? `(${heldOrders.length})` : '' }}
+          </van-button>
+          <van-button size="small" type="primary" plain round @click="memberPopupVisible = true">
+            {{ selectedMember ? '更换' : '选会员' }}
+          </van-button>
+        </div>
       </div>
     </div>
 
@@ -67,6 +73,7 @@
           <div class="cart-item-title">
             <span>{{ item.categoryName }} · {{ item.serviceTypeName }}</span>
             <van-tag v-if="item.isUrgent" type="danger" size="medium">加急</van-tag>
+            <van-tag v-if="item.memberCardId" type="success" size="medium">次卡抵扣</van-tag>
           </div>
           <div class="cart-item-meta">
             <span>{{ formatQtyLabel(item.quantityX100, item.priceMode) }}</span>
@@ -96,15 +103,28 @@
           </span>
         </div>
       </div>
-      <van-button
-        type="primary"
-        round
-        class="checkout-btn"
-        :disabled="draftItems.length === 0"
-        @click="openCheckoutSheet"
-      >
-        去结算
-      </van-button>
+      <div class="checkout-actions">
+        <van-button
+          plain
+          type="warning"
+          round
+          size="small"
+          :disabled="draftItems.length === 0"
+          :loading="savingHeld"
+          @click="saveCurrentAsHeld"
+        >
+          挂单
+        </van-button>
+        <van-button
+          type="primary"
+          round
+          class="checkout-btn"
+          :disabled="draftItems.length === 0"
+          @click="openCheckoutSheet"
+        >
+          去结算
+        </van-button>
+      </div>
     </div>
 
     <!-- 弹窗 1：选择会员 / 填写散客 -->
@@ -277,6 +297,30 @@
             placeholder="如：袖口油渍需重点处理"
             class="mt-12"
           />
+
+          <template v-if="activeMemberCards.length > 0">
+            <div class="form-label">7. 会员次卡抵扣（可选）</div>
+            <div class="chip-wrap">
+              <button
+                type="button"
+                class="tag-chip"
+                :class="{ active: itemForm.memberCardId === null }"
+                @click="itemForm.memberCardId = null"
+              >
+                不使用次卡
+              </button>
+              <button
+                v-for="card in activeMemberCards"
+                :key="card.id"
+                type="button"
+                class="tag-chip"
+                :class="{ active: itemForm.memberCardId === card.id }"
+                @click="itemForm.memberCardId = card.id"
+              >
+                {{ card.name }}（剩{{ card.remainingTimes }}次）
+              </button>
+            </div>
+          </template>
         </div>
 
         <div class="sheet-footer">
@@ -301,8 +345,14 @@
             <div class="pay-total-val">¥{{ fenToYuan(pricing.payableAmount) }}</div>
             <div class="pay-total-sub">
               原价 ¥{{ fenToYuan(pricing.originalAmount) }}
+              <span v-if="pricing.cardDeductAmount > 0">
+                · 次卡 -¥{{ fenToYuan(pricing.cardDeductAmount) }}
+              </span>
               <span v-if="pricing.memberDiscountAmount > 0">
-                · 会员优惠 -¥{{ fenToYuan(pricing.memberDiscountAmount) }}
+                · 会员 -¥{{ fenToYuan(pricing.memberDiscountAmount) }}
+              </span>
+              <span v-if="pricing.orderDiscountAmount > 0">
+                · 整单优惠 -¥{{ fenToYuan(pricing.orderDiscountAmount) }}
               </span>
               <span v-if="pricing.roundOffAmount !== 0">
                 · 抹零 ¥{{ fenToYuan(pricing.roundOffAmount) }}
@@ -310,6 +360,42 @@
             </div>
           </div>
 
+          <!-- 本次结算衣物清单总览 -->
+          <div class="checkout-preview-card">
+            <div class="preview-head">
+              <span>本次衣物清单（共 {{ draftItems.length }} 项）</span>
+              <span class="preview-customer">
+                {{ selectedMember ? selectedMember.name : customerName || '散客' }}
+              </span>
+            </div>
+            <div
+              v-for="(item, idx) in draftItems"
+              :key="`chk-${item.uid}`"
+              class="preview-row"
+            >
+              <div class="preview-left">
+                <div class="preview-name">
+                  {{ idx + 1 }}. {{ item.categoryName }} · {{ item.serviceTypeName }}
+                  <van-tag v-if="item.isUrgent" type="danger" size="medium">加急</van-tag>
+                  <van-tag v-if="item.memberCardId" type="success" size="medium">次卡</van-tag>
+                </div>
+                <div class="preview-meta">
+                  {{ formatQtyLabel(item.quantityX100, item.priceMode) }}
+                  <span v-if="item.color"> · {{ item.color }}</span>
+                  <span v-if="item.defects.length > 0"> · {{ item.defects.join('/') }}</span>
+                  <span v-if="item.photoPaths.length > 0"> · 📷{{ item.photoPaths.length }}张</span>
+                </div>
+              </div>
+              <div class="preview-price">¥{{ fenToYuan(pricing.items[idx]?.finalAmount ?? 0) }}</div>
+            </div>
+          </div>
+
+          <van-field
+            v-model="orderDiscountYuan"
+            label="整单立减(元)"
+            type="number"
+            placeholder="可选，如 5（店员需店长授权）"
+          />
           <van-field
             v-model="expectedPickupDate"
             label="预计取衣日"
@@ -411,13 +497,48 @@
             size="large"
             :loading="submittingOrder"
             loading-text="正在创建订单..."
-            @click="submitOrder"
+            @click="submitOrder()"
           >
             确认收银并开单
           </van-button>
         </div>
       </div>
     </van-popup>
+
+    <!-- 弹窗 4：跨端挂单列表 -->
+    <van-popup v-model:show="heldDrawerVisible" position="bottom" round :style="{ height: '72%' }">
+      <div class="sheet-wrap">
+        <div class="sheet-header">
+          <span>门店挂单列表（与电脑实时同步）</span>
+          <van-icon name="cross" size="20" @click="heldDrawerVisible = false" />
+        </div>
+        <div class="sheet-scroll">
+          <div v-for="h in heldOrders" :key="h.id" class="held-row">
+            <div class="held-main" @click="restoreHeldOrder(h)">
+              <div class="held-title">
+                <strong>{{ h.customerName || '散客' }}</strong>
+                <span v-if="h.customerPhone" class="m-sub"> {{ h.customerPhone }}</span>
+                <van-tag type="primary" plain>{{ h.itemCount }} 件</van-tag>
+              </div>
+              <div class="m-sub">{{ h.createdAt }} · {{ h.staffName }} 挂单</div>
+            </div>
+            <div class="held-btns">
+              <van-button size="mini" type="primary" @click="restoreHeldOrder(h)">恢复</van-button>
+              <van-button size="mini" type="danger" plain @click="deleteHeldOrder(h.id)">删除</van-button>
+            </div>
+          </div>
+          <van-empty v-if="heldOrders.length === 0" description="暂无挂单，收衣时可点右下角「挂单」暂存" />
+        </div>
+      </div>
+    </van-popup>
+
+    <!-- 弹窗 5：整单优惠店长 PIN 授权 -->
+    <ManagerAuthDialog
+      v-model:show="authDialogVisible"
+      :permission="PERMISSIONS.ORDER_DISCOUNT"
+      reason-text="整单立减优惠需要店长 PIN 临时授权"
+      @authorized="onDiscountAuthorized"
+    />
   </div>
 </template>
 
@@ -426,14 +547,16 @@ import { computed, onMounted, reactive, ref } from 'vue';
 import { showConfirmDialog, showFailToast, showSuccessToast } from 'vant';
 import dayjs from 'dayjs';
 import { IPC_CHANNELS } from '@shared/ipc';
+import { PERMISSIONS } from '@shared/permissions';
 import type { CategoryVO, FullCatalogVO } from '@shared/catalog';
-import type { MemberVO } from '@shared/member';
-import type { CreateOrderDTO, OrderDetailVO, PayMethod, PaymentEntryDTO } from '@shared/order';
+import type { MemberCardVO, MemberDetailVO, MemberVO } from '@shared/member';
+import type { CreateOrderDTO, HeldOrderVO, OrderDetailVO, PayMethod, PaymentEntryDTO } from '@shared/order';
 import { calculateOrderPricing, type PriceMode, type PricingAddonInput } from '@shared/pricing';
 import { fenToYuan, yuanToFen } from '@shared/money';
 import type { AppSettings } from '@shared/settings';
-import { mobileApi } from '@/api/client';
+import { ApiClientError, mobileApi } from '@/api/client';
 import { compressImageFileToDataUrl } from '@/utils/image';
+import ManagerAuthDialog from './ManagerAuthDialog.vue';
 
 const emit = defineEmits<{
   (e: 'order-created', order: OrderDetailVO): void;
@@ -461,6 +584,7 @@ interface DraftItem {
   defects: string[];
   photoPaths: string[];
   isUrgent: boolean;
+  memberCardId: number | null;
   remark: string;
 }
 
@@ -474,8 +598,15 @@ const memberPopupVisible = ref(false);
 const memberKeyword = ref('');
 const memberResults = ref<MemberVO[]>([]);
 const selectedMember = ref<MemberVO | null>(null);
+const memberCards = ref<MemberCardVO[]>([]);
 const customerName = ref('');
 const customerPhone = ref('');
+
+// 跨端挂单
+const heldOrders = ref<HeldOrderVO[]>([]);
+const heldDrawerVisible = ref(false);
+const savingHeld = ref(false);
+const activeHeldOrderId = ref<number | null>(null);
 
 // 购物车
 const draftItems = ref<DraftItem[]>([]);
@@ -498,6 +629,7 @@ const itemForm = reactive({
   color: '',
   defects: [] as string[],
   photos: [] as DraftPhoto[],
+  memberCardId: null as number | null,
   remark: ''
 });
 
@@ -506,6 +638,8 @@ const checkoutVisible = ref(false);
 const submittingOrder = ref(false);
 const expectedPickupDate = ref(dayjs().add(3, 'day').format('YYYY-MM-DD'));
 const orderRemark = ref('');
+const orderDiscountYuan = ref('');
+const authDialogVisible = ref(false);
 const payMode = ref<'single' | 'mixed' | 'later'>('single');
 const singlePayMethod = ref<PayMethod>('wechat');
 const mixedPay1 = reactive<{ method: PayMethod; yuan: string }>({ method: 'balance', yuan: '' });
@@ -513,6 +647,9 @@ const mixedPay2 = reactive<{ method: PayMethod; yuan: string }>({ method: 'wecha
 
 const colorDicts = computed(() => catalog.value?.dicts.filter((d) => d.type === 'color') ?? []);
 const defectDicts = computed(() => catalog.value?.dicts.filter((d) => d.type === 'defect') ?? []);
+const activeMemberCards = computed(() =>
+  memberCards.value.filter((c) => c.status === 'active' && c.remainingTimes > 0)
+);
 
 const visibleCategories = computed(() => {
   if (!catalog.value) return [];
@@ -549,10 +686,12 @@ const pricing = computed(() =>
       quantityX100: it.quantityX100,
       addons: it.addons,
       allowDiscount: it.allowDiscount,
-      memberPrice: it.memberPrice
+      memberPrice: it.memberPrice,
+      useMemberCard: Boolean(it.memberCardId)
     })),
     isMember: Boolean(selectedMember.value),
     memberDiscountPermille: selectedMember.value?.discountRate ?? 1000,
+    orderDiscountFen: safeYuanToFen(orderDiscountYuan.value),
     roundOffRule: settings.value?.roundOffRule ?? 'none'
   })
 );
@@ -643,17 +782,140 @@ function searchMembers(val: string): void {
   }, 220);
 }
 
-function pickMember(m: MemberVO): void {
+async function pickMember(m: MemberVO): Promise<void> {
   selectedMember.value = m;
   customerName.value = m.name;
   customerPhone.value = m.phone;
   memberPopupVisible.value = false;
+  try {
+    const detail = await mobileApi.rpc<MemberDetailVO>(IPC_CHANNELS.MEMBER_DETAIL, { id: m.id });
+    memberCards.value = detail.cards ?? [];
+  } catch {
+    memberCards.value = [];
+  }
 }
 
 function clearSelectedMember(): void {
   selectedMember.value = null;
+  memberCards.value = [];
   customerName.value = '';
   customerPhone.value = '';
+  for (const it of draftItems.value) {
+    it.memberCardId = null;
+  }
+}
+
+async function loadHeldOrders(): Promise<void> {
+  try {
+    heldOrders.value = await mobileApi.rpc<HeldOrderVO[]>(IPC_CHANNELS.HELD_LIST);
+  } catch {
+    heldOrders.value = [];
+  }
+}
+
+async function openHeldDrawer(): Promise<void> {
+  await loadHeldOrders();
+  heldDrawerVisible.value = true;
+}
+
+async function saveCurrentAsHeld(): Promise<void> {
+  if (draftItems.value.length === 0) return;
+  savingHeld.value = true;
+  try {
+    const payload = {
+      id: activeHeldOrderId.value ?? undefined,
+      customerName: selectedMember.value?.name || customerName.value.trim() || '散客',
+      customerPhone: selectedMember.value?.phone || customerPhone.value.trim(),
+      itemCount: draftItems.value.length,
+      dataJson: JSON.stringify({
+        source: 'mobile',
+        memberId: selectedMember.value?.id ?? null,
+        customerName: selectedMember.value?.name || customerName.value.trim(),
+        customerPhone: selectedMember.value?.phone || customerPhone.value.trim(),
+        draftItems: draftItems.value,
+        items: draftItems.value,
+        orderRemark: orderRemark.value
+      })
+    };
+    await mobileApi.rpc(IPC_CHANNELS.HELD_SAVE, payload);
+    draftItems.value = [];
+    activeHeldOrderId.value = null;
+    selectedMember.value = null;
+    memberCards.value = [];
+    customerName.value = '';
+    customerPhone.value = '';
+    orderRemark.value = '';
+    showSuccessToast('已挂单暂存（电脑与手机均可调出）');
+    await loadHeldOrders();
+  } catch (err) {
+    showFailToast((err as Error).message || '挂单失败');
+  } finally {
+    savingHeld.value = false;
+  }
+}
+
+async function restoreHeldOrder(h: HeldOrderVO): Promise<void> {
+  try {
+    const parsed = JSON.parse(h.dataJson) as {
+      memberId?: number | null;
+      customerName?: string;
+      customerPhone?: string;
+      items?: DraftItem[];
+      draftItems?: DraftItem[];
+      orderRemark?: string;
+    };
+    const rawItems = Array.isArray(parsed.draftItems)
+      ? parsed.draftItems
+      : Array.isArray(parsed.items)
+        ? parsed.items
+        : [];
+    draftItems.value = rawItems.map((it, idx) => ({
+          ...it,
+          uid: it.uid || `${Date.now()}-${idx}`,
+          memberCardId: it.memberCardId ?? null,
+          photoPaths: it.photoPaths ?? [],
+          defects: it.defects ?? [],
+          addons: it.addons ?? []
+        }));
+    customerName.value = parsed.customerName || h.customerName || '';
+    customerPhone.value = parsed.customerPhone || h.customerPhone || '';
+    orderRemark.value = parsed.orderRemark || '';
+    activeHeldOrderId.value = h.id;
+
+    if (parsed.memberId) {
+      try {
+        const mDetail = await mobileApi.rpc<MemberDetailVO>(IPC_CHANNELS.MEMBER_DETAIL, {
+          id: parsed.memberId
+        });
+        selectedMember.value = mDetail;
+        memberCards.value = mDetail.cards ?? [];
+      } catch {
+        selectedMember.value = null;
+        memberCards.value = [];
+      }
+    } else {
+      selectedMember.value = null;
+      memberCards.value = [];
+    }
+
+    heldDrawerVisible.value = false;
+    showSuccessToast(`已恢复 ${h.customerName || '散客'} 的挂单`);
+  } catch {
+    showFailToast('该挂单数据格式无法解析');
+  }
+}
+
+async function deleteHeldOrder(id: number): Promise<void> {
+  try {
+    await mobileApi.rpc(IPC_CHANNELS.HELD_DELETE, { id });
+    if (activeHeldOrderId.value === id) {
+      activeHeldOrderId.value = null;
+    }
+    showSuccessToast('已删除挂单');
+    await loadHeldOrders();
+  } catch (err) {
+    showFailToast((err as Error).message || '删除挂单失败');
+  }
 }
 
 function confirmGuest(): void {
@@ -681,6 +943,7 @@ function openCategoryConfig(cat: CategoryVO): void {
   itemForm.color = '';
   itemForm.defects = [];
   itemForm.photos = [];
+  itemForm.memberCardId = null;
   itemForm.remark = '';
   itemConfigVisible.value = true;
 }
@@ -778,6 +1041,7 @@ function confirmAddItem(): void {
     defects: [...itemForm.defects],
     photoPaths: itemForm.photos.map((p) => p.relativePath),
     isUrgent,
+    memberCardId: itemForm.memberCardId,
     remark: itemForm.remark.trim()
   });
 
@@ -795,6 +1059,7 @@ function clearCart(): void {
 
 function openCheckoutSheet(): void {
   if (draftItems.value.length === 0) return;
+  orderDiscountYuan.value = '';
   const maxDays = Math.max(...draftItems.value.map((i) => (i.isUrgent ? 1 : i.defaultDays)), 1);
   expectedPickupDate.value = dayjs().add(maxDays, 'day').format('YYYY-MM-DD');
 
@@ -829,7 +1094,7 @@ function fillRemainingToSecond(): void {
   mixedPay2.yuan = fenToYuan(remain);
 }
 
-async function submitOrder(): Promise<void> {
+async function submitOrder(authToken?: string): Promise<void> {
   if (draftItems.value.length === 0) return;
 
   const payable = pricing.value.payableAmount;
@@ -886,13 +1151,17 @@ async function submitOrder(): Promise<void> {
       accessories: [],
       photoPaths: it.photoPaths,
       isUrgent: it.isUrgent,
+      memberCardId: it.memberCardId,
       remark: it.remark || null
     })),
+    orderDiscountFen: safeYuanToFen(orderDiscountYuan.value) || undefined,
     roundOffRule: settings.value?.roundOffRule ?? 'none',
     expectedPayableAmount: payable,
     payments,
     expectedPickupDate: expectedPickupDate.value,
-    remark: orderRemark.value.trim() || null
+    remark: orderRemark.value.trim() || null,
+    heldOrderId: activeHeldOrderId.value,
+    authToken
   };
 
   submittingOrder.value = true;
@@ -904,9 +1173,13 @@ async function submitOrder(): Promise<void> {
     checkoutVisible.value = false;
     draftItems.value = [];
     orderRemark.value = '';
+    orderDiscountYuan.value = '';
+    activeHeldOrderId.value = null;
     selectedMember.value = null;
+    memberCards.value = [];
     customerName.value = '';
     customerPhone.value = '';
+    void loadHeldOrders();
 
     emit('order-created', res.order);
     await showConfirmDialog({
@@ -928,14 +1201,22 @@ async function submitOrder(): Promise<void> {
       })
       .catch(() => undefined);
   } catch (err) {
+    if (err instanceof ApiClientError && err.code === 'AUTH_004') {
+      authDialogVisible.value = true;
+      return;
+    }
     showFailToast((err as Error).message || '开单失败');
   } finally {
     submittingOrder.value = false;
   }
 }
 
+function onDiscountAuthorized(token: string): void {
+  void submitOrder(token);
+}
+
 onMounted(() => {
-  void loadCatalog();
+  void Promise.all([loadCatalog(), loadHeldOrders()]);
 });
 </script>
 
@@ -1414,5 +1695,105 @@ onMounted(() => {
   padding: 12px;
   border-radius: 10px;
   font-size: 13px;
+}
+
+.customer-btns {
+  display: flex;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.checkout-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.held-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  background: #f8fafc;
+  border-radius: 10px;
+  margin-bottom: 8px;
+}
+
+.held-main {
+  flex: 1;
+}
+
+.held-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+}
+
+.held-btns {
+  display: flex;
+  gap: 6px;
+}
+
+.checkout-preview-card {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+
+.preview-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+  padding-bottom: 6px;
+  border-bottom: 1px dashed #cbd5e1;
+}
+
+.preview-customer {
+  color: #0f766e;
+  font-weight: 600;
+}
+
+.preview-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 0;
+  border-bottom: 1px solid #f1f5f9;
+}
+
+.preview-row:last-child {
+  border-bottom: none;
+  padding-bottom: 2px;
+}
+
+.preview-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: #0f172a;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.preview-meta {
+  font-size: 11px;
+  color: #64748b;
+  margin-top: 2px;
+}
+
+.preview-price {
+  font-size: 14px;
+  font-weight: 700;
+  color: #0f766e;
+  flex-shrink: 0;
 }
 </style>

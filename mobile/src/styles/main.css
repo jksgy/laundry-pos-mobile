@@ -43,3 +43,36 @@ body,
   padding: 16px;
   box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
 }
+
+/* 大字体（关怀版）模式 */
+html.large-font {
+  font-size: 118%;
+}
+
+html.large-font body {
+  font-size: 16px;
+}
+
+html.large-font .van-cell {
+  font-size: 16px;
+  line-height: 26px;
+}
+
+html.large-font .van-button--normal,
+html.large-font .van-button--small {
+  font-size: 15px;
+}
+
+html.large-font .van-tabbar-item {
+  font-size: 13px;
+}
+
+html.large-font .kpi-value {
+  font-size: 28px !important;
+}
+
+html.large-font .cat-name,
+html.large-font .quick-btn,
+html.large-font .remind-label {
+  font-size: 16px !important;
+}

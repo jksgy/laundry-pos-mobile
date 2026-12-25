@@ -3,7 +3,10 @@ node_modules/
 dist/
 out/
 release/
+release-*/
 coverage/
+*.jks
+*.keystore
 
 # 数据库与本地运行文件
 *.db

@@ -1,4 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'http';
+import { createSocket, type Socket as UdpSocket } from 'dgram';
 import { networkInterfaces } from 'os';
 import { randomBytes } from 'crypto';
 import QRCode from 'qrcode';
@@ -18,6 +19,8 @@ import {
 } from '@shared/ipc';
 
 const DEFAULT_LAN_PORT = 18680;
+const DISCOVERY_UDP_PORT = 18681;
+const DISCOVERY_MAGIC = 'LAUNDRY_POS_DISCOVER';
 const MAX_PORT_ATTEMPTS = 10;
 const MOBILE_SESSION_TTL_MS = 24 * 60 * 60 * 1000;
 const MAX_JSON_BODY_BYTES = 15 * 1024 * 1024; // 允许手机端上传 Base64 衣物照片
@@ -93,6 +96,7 @@ interface MobileSession {
 
 class LanApiServer {
   private server: Server | null = null;
+  private udpSocket: UdpSocket | null = null;
   private port = DEFAULT_LAN_PORT;
   private running = false;
   private errorMessage: string | null = null;
@@ -115,6 +119,7 @@ class LanApiServer {
         await this.listenOnPort(candidate);
         this.port = candidate;
         this.running = true;
+        this.startUdpDiscovery();
         logger.info(`[LAN] 局域网手机端同步服务已启动，端口: ${candidate}`);
         return candidate;
       } catch (err) {
@@ -132,6 +137,7 @@ class LanApiServer {
   }
 
   async stop(): Promise<void> {
+    this.stopUdpDiscovery();
     if (!this.server) {
       this.running = false;
       return;
@@ -144,6 +150,53 @@ class LanApiServer {
       srv.close(() => resolve());
     });
     logger.info('[LAN] 局域网手机端同步服务已停止');
+  }
+
+  /**
+   * 启动 UDP 局域网自动发现响应器（端口 18681），手机端广播后立即回复本机连接信息
+   */
+  private startUdpDiscovery(): void {
+    this.stopUdpDiscovery();
+    try {
+      const sock = createSocket({ type: 'udp4', reuseAddr: true });
+      sock.on('error', (err) => {
+        logger.warn('[LAN-UDP] 自动发现服务异常（不影响手动/扫码连接）:', err.message);
+      });
+      sock.on('message', (msg, rinfo) => {
+        const text = msg.toString('utf8').trim();
+        if (text !== DISCOVERY_MAGIC) return;
+        const shopName = settingService.get('shopName') || '洗衣店收银系统';
+        const reply = JSON.stringify({
+          app: 'laundry-pos-local',
+          shopName,
+          version: this.appVersion,
+          port: this.port
+        });
+        const buf = Buffer.from(reply, 'utf8');
+        sock.send(buf, 0, buf.length, rinfo.port, rinfo.address, () => undefined);
+      });
+      sock.bind(DISCOVERY_UDP_PORT, '0.0.0.0', () => {
+        try {
+          sock.setBroadcast(true);
+        } catch {
+          // ignore
+        }
+        logger.info(`[LAN-UDP] 局域网自动发现服务已就绪，UDP 端口: ${DISCOVERY_UDP_PORT}`);
+      });
+      this.udpSocket = sock;
+    } catch (err) {
+      logger.warn('[LAN-UDP] 无法启动 UDP 自动发现:', err);
+    }
+  }
+
+  private stopUdpDiscovery(): void {
+    if (!this.udpSocket) return;
+    try {
+      this.udpSocket.close();
+    } catch {
+      // ignore
+    }
+    this.udpSocket = null;
   }
 
   private listenOnPort(port: number): Promise<void> {

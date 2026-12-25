@@ -10,6 +10,8 @@ import {
   saveToken
 } from '@/api/client';
 
+const STORAGE_LARGE_FONT = 'laundry_mobile_large_font';
+
 export const useAppStore = defineStore('app', () => {
   const serverUrl = ref<string>(getSavedServerUrl());
   const token = ref<string>(getSavedToken());
@@ -17,6 +19,18 @@ export const useAppStore = defineStore('app', () => {
   const serverVersion = ref<string>('');
   const currentStaff = ref<StaffVO | null>(null);
   const connected = ref<boolean>(false);
+  const largeFont = ref<boolean>(localStorage.getItem(STORAGE_LARGE_FONT) === '1');
+
+  function applyLargeFont(enabled: boolean): void {
+    largeFont.value = enabled;
+    localStorage.setItem(STORAGE_LARGE_FONT, enabled ? '1' : '0');
+    if (typeof document !== 'undefined') {
+      document.documentElement.classList.toggle('large-font', enabled);
+    }
+  }
+
+  // 初始化时立即应用
+  applyLargeFont(largeFont.value);
 
   const isLoggedIn = computed(() => Boolean(token.value && currentStaff.value));
 
@@ -80,6 +94,23 @@ export const useAppStore = defineStore('app', () => {
     connected.value = false;
   }
 
+  async function checkHeartbeat(): Promise<boolean> {
+    if (!serverUrl.value) {
+      connected.value = false;
+      return false;
+    }
+    try {
+      const info = await mobileApi.ping(serverUrl.value);
+      shopName.value = info.shopName;
+      serverVersion.value = info.version;
+      connected.value = true;
+      return true;
+    } catch {
+      connected.value = false;
+      return false;
+    }
+  }
+
   return {
     serverUrl,
     token,
@@ -87,11 +118,14 @@ export const useAppStore = defineStore('app', () => {
     serverVersion,
     currentStaff,
     connected,
+    largeFont,
     isLoggedIn,
+    applyLargeFont,
     connectServer,
     tryRestore,
     login,
     logout,
-    disconnect
+    disconnect,
+    checkHeartbeat
   };
 });

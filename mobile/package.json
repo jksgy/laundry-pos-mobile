@@ -1,6 +1,6 @@
 {
   "name": "laundry-pos-mobile",
-  "version": "1.0.0",
+  "version": "1.5.0",
   "private": true,
   "type": "module",
   "description": "洗衣店收银系统（安卓手机端 - 局域网同步版）",

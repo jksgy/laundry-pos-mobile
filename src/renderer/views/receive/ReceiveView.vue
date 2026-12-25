@@ -34,8 +34,12 @@
           >
             转为会员
           </el-button>
-          <el-button plain @click="openHeldDialog">
-            取挂单 ({{ heldList.length }})
+          <el-button
+            :type="mobileHeldCount > 0 ? 'warning' : heldList.length > 0 ? 'primary' : 'default'"
+            :plain="heldList.length === 0"
+            @click="openHeldDialog"
+          >
+            取挂单 ({{ heldList.length }}){{ mobileHeldCount > 0 ? ` · 手机 ${mobileHeldCount}` : '' }}
           </el-button>
           <el-button plain :disabled="draftItems.length === 0" @click="handleHoldOrder">
             暂存挂单
@@ -530,12 +534,26 @@
     </el-dialog>
 
     <!-- 挂单列表弹窗 -->
-    <el-dialog v-model="heldDialogVisible" title="暂存挂单列表" width="600px">
-      <el-table :data="heldList" border stripe>
-        <el-table-column prop="customerName" label="顾客" width="110" />
-        <el-table-column prop="customerPhone" label="手机号" width="130" />
-        <el-table-column prop="itemCount" label="件数" width="70" />
-        <el-table-column prop="createdAt" label="挂单时间" width="175" />
+    <el-dialog v-model="heldDialogVisible" title="暂存挂单列表" width="760px">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px">
+        <span style="font-size: 13px; color: #64748b">
+          绿色高亮行表示来自「手机端」的挂单，点「恢复」可直接调入电脑前台结账
+        </span>
+        <el-button size="small" @click="loadHeldList">刷新列表</el-button>
+      </div>
+      <el-table :data="heldList" border :row-class-name="heldRowClassName">
+        <el-table-column label="来源" width="105" align="center">
+          <template #default="scope">
+            <el-tag v-if="isMobileHeld(scope.row as HeldOrderVO)" type="success" effect="dark">
+              📱 手机端
+            </el-tag>
+            <el-tag v-else type="info">💻 电脑端</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="customerName" label="顾客" width="105" />
+        <el-table-column prop="customerPhone" label="手机号" width="125" />
+        <el-table-column prop="itemCount" label="件数" width="65" align="center" />
+        <el-table-column prop="createdAt" label="挂单时间" width="165" />
         <el-table-column label="操作">
           <template #default="scope">
             <el-button size="small" type="primary" @click="restoreHeld(scope.row as HeldOrderVO)">
@@ -1241,6 +1259,21 @@ async function confirmCheckout(): Promise<void> {
   }
 }
 
+function isMobileHeld(row: HeldOrderVO): boolean {
+  try {
+    const parsed = JSON.parse(row.dataJson) as { source?: string };
+    return parsed.source === 'mobile';
+  } catch {
+    return false;
+  }
+}
+
+const mobileHeldCount = computed(() => heldList.value.filter((row) => isMobileHeld(row)).length);
+
+function heldRowClassName({ row }: { row: HeldOrderVO }): string {
+  return isMobileHeld(row) ? 'mobile-held-row' : '';
+}
+
 async function loadHeldList(): Promise<void> {
   heldList.value = await heldApi.list();
 }
@@ -1253,6 +1286,7 @@ async function handleHoldOrder(): Promise<void> {
     customerPhone: customerPhone.value,
     itemCount: draftItems.value.length,
     dataJson: JSON.stringify({
+      source: 'desktop',
       customerName: customerName.value,
       customerPhone: customerPhone.value,
       expectedPickupDate: expectedPickupDate.value,
@@ -1265,7 +1299,8 @@ async function handleHoldOrder(): Promise<void> {
   await loadHeldList();
 }
 
-function openHeldDialog(): void {
+async function openHeldDialog(): Promise<void> {
+  await loadHeldList();
   heldDialogVisible.value = true;
 }
 
@@ -1276,10 +1311,22 @@ function restoreHeld(row: HeldOrderVO): void {
     customerPhone.value = parsed.customerPhone ?? row.customerPhone;
     expectedPickupDate.value = parsed.expectedPickupDate ?? expectedPickupDate.value;
     orderDiscountYuan.value = parsed.orderDiscountYuan ?? '';
-    draftItems.value = Array.isArray(parsed.draftItems) ? parsed.draftItems : [];
+    const rawItems = Array.isArray(parsed.draftItems)
+      ? parsed.draftItems
+      : Array.isArray(parsed.items)
+        ? parsed.items
+        : [];
+    draftItems.value = rawItems.map((it: Record<string, unknown>, idx: number) => ({
+      ...it,
+      uid: (it.uid as string) || `held-${Date.now()}-${idx}`,
+      addons: Array.isArray(it.addons) ? it.addons : [],
+      defects: Array.isArray(it.defects) ? it.defects : [],
+      accessories: Array.isArray(it.accessories) ? it.accessories : [],
+      photoPaths: Array.isArray(it.photoPaths) ? it.photoPaths : []
+    }));
     currentHeldId.value = row.id;
     heldDialogVisible.value = false;
-    ElMessage.success('已恢复挂单');
+    ElMessage.success(isMobileHeld(row) ? '已恢复手机端挂单' : '已恢复挂单');
   } catch {
     ElMessage.error('挂单数据解析失败');
   }
@@ -1622,5 +1669,11 @@ onMounted(async () => {
 }
 .mb-12 {
   margin-bottom: 12px;
+}
+:deep(.mobile-held-row) {
+  background-color: #ecfdf5 !important;
+}
+:deep(.mobile-held-row:hover > td) {
+  background-color: #d1fae5 !important;
 }
 </style>

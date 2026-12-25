@@ -22,6 +22,30 @@
 
     <!-- ==================== 模式 1：洗护流转与挂架 ==================== -->
     <template v-if="mode === 'wash'">
+      <div class="ops-quick-bar">
+        <van-button
+          type="primary"
+          size="small"
+          round
+          icon="scan"
+          class="ops-quick-btn"
+          @click="batchScanVisible = true"
+        >
+          批量连扫上架/开工
+        </van-button>
+        <van-button
+          type="primary"
+          plain
+          size="small"
+          round
+          icon="apps-o"
+          class="ops-quick-btn"
+          @click="rackBoardVisible = true"
+        >
+          格架全景视图
+        </van-button>
+      </div>
+
       <div class="search-row">
         <van-search
           v-model="itemKeyword"
@@ -102,6 +126,15 @@
                 @click="openRewashDialog(item)"
               >
                 返洗
+              </van-button>
+              <van-button
+                v-if="item.status !== 'PICKED' && item.status !== 'VOIDED' && item.status !== 'EXCEPTION'"
+                size="small"
+                type="danger"
+                plain
+                @click="openExceptionPopup(item)"
+              >
+                登记异常
               </van-button>
               <van-button size="small" plain @click="openItemDetail(item.id)">详情</van-button>
             </div>
@@ -343,21 +376,103 @@
       </div>
     </van-dialog>
 
+    <!-- 弹窗：登记异常件 -->
+    <van-popup v-model:show="exceptionVisible" position="bottom" round :style="{ height: '68%' }">
+      <div class="sheet-wrap">
+        <div class="sheet-head">
+          <span>登记异常件 · {{ exceptionTarget?.categoryName }}</span>
+          <van-icon name="cross" size="20" @click="exceptionVisible = false" />
+        </div>
+        <div class="sheet-scroll pad-h">
+          <div class="pay-label">异常类型</div>
+          <div class="pay-chips">
+            <button
+              v-for="t in exceptionTypes"
+              :key="t.value"
+              type="button"
+              class="pay-chip"
+              :class="{ active: exceptionForm.exceptionType === t.value }"
+              @click="exceptionForm.exceptionType = t.value"
+            >
+              {{ t.label }}
+            </button>
+          </div>
+
+          <van-cell-group inset class="mt-12">
+            <van-field
+              v-model="exceptionForm.description"
+              label="异常说明"
+              required
+              placeholder="如：洗后发现扣子脱落/破损"
+            />
+            <van-field
+              v-model="exceptionForm.compensationYuan"
+              label="赔付金额(元)"
+              type="number"
+              placeholder="无赔付填 0"
+            />
+          </van-cell-group>
+
+          <div class="pay-label">赔付方式</div>
+          <div class="pay-chips">
+            <button
+              v-for="pm in exceptionPayMethods"
+              :key="pm.value"
+              type="button"
+              class="pay-chip"
+              :class="{ active: exceptionForm.payMethod === pm.value }"
+              @click="exceptionForm.payMethod = pm.value"
+            >
+              {{ pm.label }}
+            </button>
+          </div>
+
+          <van-button
+            type="danger"
+            block
+            round
+            size="large"
+            class="mt-12"
+            :loading="savingException"
+            @click="submitException()"
+          >
+            确认登记异常
+          </van-button>
+        </div>
+      </div>
+    </van-popup>
+
+    <!-- 店长临时授权弹窗 -->
+    <ManagerAuthDialog
+      v-model:show="opsAuthVisible"
+      :permission="PERMISSIONS.ORDER_VOID"
+      reason-text="登记异常件及赔付需要店长 PIN 临时授权"
+      @authorized="onExceptionAuthorized"
+    />
+
     <!-- 通用摄像头扫码弹窗 -->
     <QrScannerPopup
       v-model:show="scannerVisible"
       :title="scannerTarget === 'wash' ? '扫码找衣 / 上架' : '扫码核销取衣'"
       @scanned="onScannedCode"
     />
+
+    <!-- 后场批量连扫弹窗 -->
+    <BatchScanPopup v-model:show="batchScanVisible" @changed="onBatchChanged" />
+
+    <!-- 格架全景视图弹窗 -->
+    <RackBoardPopup v-model:show="rackBoardVisible" />
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue';
+import { computed, onMounted, reactive, ref } from 'vue';
 import { showFailToast, showImagePreview, showSuccessToast } from 'vant';
 import { IPC_CHANNELS, type PageResult } from '@shared/ipc';
+import { PERMISSIONS } from '@shared/permissions';
 import type { ItemStatus, PayMethod, PaymentEntryDTO } from '@shared/order';
 import type {
+  ExceptionType,
   ExecutePickupResultVO,
   ItemDetailVO,
   ItemListVO,
@@ -365,9 +480,12 @@ import type {
   RackVO,
   TransitionResultItem
 } from '@shared/ops';
-import { fenToYuan } from '@shared/money';
-import { mobileApi } from '@/api/client';
+import { fenToYuan, yuanToFen } from '@shared/money';
+import { ApiClientError, mobileApi } from '@/api/client';
 import QrScannerPopup from './QrScannerPopup.vue';
+import ManagerAuthDialog from './ManagerAuthDialog.vue';
+import BatchScanPopup from './BatchScanPopup.vue';
+import RackBoardPopup from './RackBoardPopup.vue';
 
 const emit = defineEmits<{
   (e: 'ops-updated'): void;
@@ -397,6 +515,29 @@ const rewashVisible = ref(false);
 const rewashTargetItem = ref<ItemListVO | null>(null);
 const rewashReason = ref('');
 
+// 异常件登记
+const exceptionVisible = ref(false);
+const exceptionTarget = ref<ItemListVO | null>(null);
+const savingException = ref(false);
+const opsAuthVisible = ref(false);
+const exceptionTypes: Array<{ value: ExceptionType; label: string }> = [
+  { value: 'damaged', label: '衣物破损' },
+  { value: 'lost', label: '衣物丢失' },
+  { value: 'unwashable', label: '不可清洗' }
+];
+const exceptionPayMethods = [
+  { value: 'wechat' as const, label: '微信' },
+  { value: 'alipay' as const, label: '支付宝' },
+  { value: 'cash' as const, label: '现金' },
+  { value: 'bank' as const, label: '银行卡' }
+];
+const exceptionForm = reactive({
+  exceptionType: 'damaged' as ExceptionType,
+  description: '',
+  compensationYuan: '0',
+  payMethod: 'wechat' as 'cash' | 'wechat' | 'alipay' | 'bank'
+});
+
 // 取衣核销
 const pickupKeyword = ref('');
 const pickupLoading = ref(false);
@@ -408,6 +549,8 @@ const executingPickup = ref(false);
 // 扫码器
 const scannerVisible = ref(false);
 const scannerTarget = ref<'wash' | 'pickup'>('wash');
+const batchScanVisible = ref(false);
+const rackBoardVisible = ref(false);
 
 function statusLabel(s: ItemStatus): string {
   const map: Record<ItemStatus, string> = {
@@ -536,6 +679,60 @@ async function submitRewash(): Promise<void> {
   } catch (err) {
     showFailToast((err as Error).message || '登记返洗失败');
   }
+}
+
+function openExceptionPopup(item: ItemListVO): void {
+  exceptionTarget.value = item;
+  exceptionForm.exceptionType = 'damaged';
+  exceptionForm.description = '';
+  exceptionForm.compensationYuan = '0';
+  exceptionForm.payMethod = 'wechat';
+  exceptionVisible.value = true;
+}
+
+async function submitException(authToken?: string): Promise<void> {
+  if (!exceptionTarget.value) return;
+  const desc = exceptionForm.description.trim();
+  if (!desc) {
+    showFailToast('请填写异常说明');
+    return;
+  }
+  let compFen = 0;
+  try {
+    compFen = exceptionForm.compensationYuan.trim()
+      ? yuanToFen(exceptionForm.compensationYuan.trim())
+      : 0;
+  } catch {
+    showFailToast('请输入正确的赔付金额');
+    return;
+  }
+  savingException.value = true;
+  try {
+    await mobileApi.rpc(IPC_CHANNELS.ITEM_EXCEPTION, {
+      itemId: exceptionTarget.value.id,
+      exceptionType: exceptionForm.exceptionType,
+      description: desc,
+      compensationFen: compFen,
+      payMethod: exceptionForm.payMethod,
+      authToken
+    });
+    exceptionVisible.value = false;
+    showSuccessToast('异常件已登记');
+    emit('ops-updated');
+    await reloadItems();
+  } catch (err) {
+    if (err instanceof ApiClientError && err.code === 'AUTH_004') {
+      opsAuthVisible.value = true;
+      return;
+    }
+    showFailToast((err as Error).message || '登记异常失败');
+  } finally {
+    savingException.value = false;
+  }
+}
+
+function onExceptionAuthorized(token: string): void {
+  void submitException(token);
 }
 
 // ==================== 取衣逻辑 ====================
@@ -668,6 +865,11 @@ function onScannedCode(code: string): void {
     pickupKeyword.value = code;
     void doPickupSearch();
   }
+}
+
+function onBatchChanged(): void {
+  emit('ops-updated');
+  void reloadItems();
 }
 
 onMounted(() => {
@@ -973,5 +1175,21 @@ onMounted(() => {
 
 .dialog-pad {
   padding: 12px 16px;
+}
+
+.pad-h {
+  padding: 0 16px 16px;
+}
+
+.ops-quick-bar {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 6px 12px 2px;
+  background: #ffffff;
+}
+
+.ops-quick-btn {
+  width: 100%;
 }
 </style>

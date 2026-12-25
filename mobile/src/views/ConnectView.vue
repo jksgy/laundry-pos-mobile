@@ -7,7 +7,39 @@
     </div>
 
     <div class="card-box connect-card">
-      <div class="card-title">连接电脑主机</div>
+      <div class="card-title">自动发现门店电脑</div>
+      <van-button
+        type="primary"
+        block
+        round
+        size="large"
+        icon="search"
+        :loading="discovering"
+        loading-text="正在搜索同 Wi-Fi 电脑主机..."
+        @click="scanLanHosts"
+      >
+        自动搜索局域网电脑主机
+      </van-button>
+
+      <div v-if="discoveredHosts.length > 0" class="host-list">
+        <button
+          v-for="h in discoveredHosts"
+          :key="h.url"
+          type="button"
+          class="host-card"
+          @click="connectDiscovered(h.url)"
+        >
+          <div>
+            <div class="host-shop">{{ h.shopName }}</div>
+            <div class="host-url">{{ h.url }} · v{{ h.version }}</div>
+          </div>
+          <van-tag type="success">点击连接</van-tag>
+        </button>
+      </div>
+    </div>
+
+    <div class="card-box connect-card">
+      <div class="card-title">手动输入或扫码连接</div>
       <van-field
         v-model="inputUrl"
         label="主机地址"
@@ -19,6 +51,7 @@
       <div class="btn-group">
         <van-button
           type="primary"
+          plain
           block
           round
           size="large"
@@ -72,19 +105,48 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, onBeforeUnmount, ref } from 'vue';
+import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
-import { showFailToast, showSuccessToast } from 'vant';
+import { showFailToast, showSuccessToast, showToast } from 'vant';
 import { Html5Qrcode } from 'html5-qrcode';
 import { useAppStore } from '@/stores/app';
+import { discoverLanHosts, type DiscoveredHost } from '@/utils/nativePlugins';
 
 const router = useRouter();
 const appStore = useAppStore();
 
 const inputUrl = ref(appStore.serverUrl || '');
 const connecting = ref(false);
+const discovering = ref(false);
+const discoveredHosts = ref<DiscoveredHost[]>([]);
 const scannerVisible = ref(false);
 let html5Qr: Html5Qrcode | null = null;
+
+async function scanLanHosts(silent = false): Promise<void> {
+  discovering.value = true;
+  try {
+    const hosts = await discoverLanHosts(1700);
+    discoveredHosts.value = hosts;
+    if (!silent) {
+      if (hosts.length > 0) {
+        showSuccessToast(`发现 ${hosts.length} 台门店电脑主机`);
+      } else {
+        showToast('未搜索到主机，请确认电脑已启动新版程序且在同一 Wi-Fi');
+      }
+    }
+  } catch (err) {
+    if (!silent) {
+      showFailToast((err as Error).message || '自动搜索失败，可改用扫码或手动输入');
+    }
+  } finally {
+    discovering.value = false;
+  }
+}
+
+async function connectDiscovered(url: string): Promise<void> {
+  inputUrl.value = url;
+  await handleConnect();
+}
 
 async function handleConnect(): Promise<void> {
   if (!inputUrl.value.trim()) {
@@ -140,6 +202,10 @@ async function stopScanner(): Promise<void> {
     html5Qr = null;
   }
 }
+
+onMounted(() => {
+  void scanLanHosts(true);
+});
 
 onBeforeUnmount(() => {
   void stopScanner();
@@ -246,5 +312,37 @@ onBeforeUnmount(() => {
   color: #64748b;
   font-size: 13px;
   margin-top: 14px;
+}
+
+.host-list {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.host-card {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  text-align: left;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1.5px solid #99f6e4;
+  background: #f0fdfa;
+}
+
+.host-shop {
+  font-size: 15px;
+  font-weight: 700;
+  color: #0f172a;
+}
+
+.host-url {
+  font-size: 12px;
+  color: #0f766e;
+  font-family: Consolas, monospace;
+  margin-top: 2px;
 }
 </style>
